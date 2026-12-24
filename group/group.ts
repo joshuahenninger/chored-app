@@ -2,8 +2,9 @@ import { DurableObject } from 'cloudflare:workers';
 import { ABILITY, type GroupProblem, type GroupView, type InviteView, type LeaderView } from '../shared/api.ts';
 import { newSecret, sha256 } from '../shared/secrets.ts';
 import { Coins } from './coins.ts';
+import { Fun } from './fun.ts';
 import { History } from './history.ts';
-import { type Input, orNull, readAbout, readAmount, readData, readFace, readId, readItem, readName, readNote, readPin, readPrice, readRole, readSettings, readTask, readTemplate, readTimeZone, readTitle } from './input.ts';
+import { type Input, orNull, readAbout, readAmount, readData, readExtras, readFace, readGoal, readId, readItem, readName, readNote, readPin, readPrice, readRole, readSettings, readTask, readTemplate, readTimeZone, readTitle } from './input.ts';
 import { Pictures } from './pictures.ts';
 import { type DeviceRow, type PersonRow, Records, showPerson } from './records.ts';
 import { Refusal } from './refusal.ts';
@@ -110,6 +111,9 @@ const ROUTES: Record<string, Route> = {
 	'POST /invites': leader((group, input, by) => group.invite(input, by.id)),
 	'POST /devices/disconnect': leader((group, input, by) => group.disconnect(readId(input, 'device'), by.id)),
 	'POST /settings': leader((group, input, by) => group.saveSettings(input, by.id)),
+	'POST /extras': leader((group, input, by) => group.fun.saveExtras(readExtras(input), by.id)),
+	'POST /goal': leader((group, input, by) => group.fun.setGoal(readGoal(input), by.id)),
+	'POST /goal/remove': leader((group, _, by) => group.fun.endGoal(by.id)),
 	'POST /templates': leader((group, input, by) => group.templates.add(group.known(readTemplate(input)), by.id)),
 	'POST /templates/edit': leader((group, input, by) => group.templates.edit(templateId(input), group.known(readTemplate(input)), by.id)),
 	'POST /templates/remove': leader((group, input, by) => group.templates.remove(templateId(input), by.id)),
@@ -134,7 +138,8 @@ export class Group extends DurableObject<Env> {
 	readonly history = new History(this.ctx.storage.sql);
 	readonly pictures = new Pictures(this.ctx.storage.sql);
 	readonly coins = new Coins(this.ctx.storage.sql);
-	readonly tasks = new Tasks(this.ctx.storage.sql, this.records, this.history, this.coins);
+	readonly fun = new Fun(this.ctx.storage.sql, this.records, this.history, this.coins, () => this.timeZone());
+	readonly tasks = new Tasks(this.ctx.storage.sql, this.records, this.history, this.coins, this.fun);
 	readonly templates = new Templates(this.ctx.storage.sql, this.tasks, this.history, () => this.timeZone());
 
 	readonly store = new Store(this.ctx.storage.sql, this.coins, this.history, () => this.timeZone());
@@ -213,7 +218,7 @@ export class Group extends DurableObject<Env> {
 			socket.send(JSON.stringify(news));
 			socket.close();
 		}
-		const next = [this.tasks.nextExpiry(), this.templates.nextRun()].filter((at) => at !== null);
+		const next = [this.tasks.nextExpiry(), this.templates.nextRun(), this.fun.nextGolden()].filter((at) => at !== null);
 		if (next.length > 0) await this.ctx.storage.setAlarm(Math.min(...next));
 		else await this.ctx.storage.deleteAlarm();
 	}
@@ -226,7 +231,9 @@ export class Group extends DurableObject<Env> {
 	/** Does what time has brought since the last request, and says whether there was anything. */
 	private catchUp(): boolean {
 		const didExpire = this.tasks.expire();
-		return this.templates.run() || didExpire;
+		const didRepeat = this.templates.run();
+		const didTurnGolden = this.fun.isGoldenTime() && this.tasks.turnGolden();
+		return didExpire || didRepeat || didTurnGolden;
 	}
 
 	private timeZone(): string {
@@ -257,11 +264,13 @@ export class Group extends DurableObject<Env> {
 					coins: this.coins.balance(person.id),
 					store: this.store.items(person.id),
 					tickets: this.store.tickets(person),
+					fun: this.fun.view(person),
 				};
 				if (person.role !== 'leader') return view;
 				const lead: LeaderView = {
 					devices: this.records.devices(device.id),
 					settings: { ...this.tasks.settings(), timeZone: this.timeZone() },
+					extras: this.fun.extras(),
 					remembered: this.tasks.remembered(),
 					templates: this.templates.list(),
 					coins: Object.fromEntries(people.map(({ id }) => [id, this.coins.balance(id)])),

@@ -97,7 +97,7 @@ export class Templates {
 			}
 			if (missed === 'replace') this.tasks.miss(id);
 			for (const { at, due } of missed === 'replace' ? turns.slice(-1) : turns) {
-				this.tasks.addScheduled(id, at, { title, icon, note, reward, checked: template.checked === 1, minutes, reserved: template.reserved, due });
+				this.tasks.addScheduled(id, at, { title, icon, note, reward, golden: false, checked: template.checked === 1, minutes, reserved: template.reserved, due });
 			}
 			this.setNext(id, turn);
 		}

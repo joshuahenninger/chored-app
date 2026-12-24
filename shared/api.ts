@@ -49,6 +49,8 @@ export interface Task {
 	icon: string | null;
 	note: string | null;
 	reward: number;
+	/** Whether it pays double. The reward is what it pays before that. */
+	golden: boolean;
 	/** Whether a leader checks it before it pays. */
 	checked: boolean;
 	due: string | null;
@@ -135,10 +137,47 @@ export interface HistoryEntry {
 	amount: number;
 }
 
+export interface Currency {
+	name: string;
+	/** A picture. Nothing, for the coin that a new group starts with. */
+	icon: string | null;
+}
+
+/** What leaders can change to make things more fun. */
+export interface Extras {
+	currency: Currency;
+	/** Whether coins land with an animation and a sound. */
+	celebrates: boolean;
+	/** Whether a task turns golden by itself once a day. */
+	hasGolden: boolean;
+	hasStreaks: boolean;
+	hasLeaderboard: boolean;
+}
+
+/** A reward that everyone earns together. */
+export interface Goal {
+	title: string;
+	icon: string | null;
+	amount: number;
+	earned: number;
+	isReached: boolean;
+}
+
+export interface FunView {
+	currency: Currency;
+	celebrates: boolean;
+	/** The person's days in a row, unless streaks are off. */
+	streak: number | null;
+	goal: Goal | null;
+	/** What everyone earned this week, most first, unless it is off. */
+	leaderboard: { person: string; earned: number }[] | null;
+}
+
 /** What only a leader sees. */
 export interface LeaderView {
 	devices: Device[];
 	settings: GroupSettings;
+	extras: Extras;
 	/** How each task name was last set up, newest first. */
 	remembered: RememberedTask[];
 	/** The tasks that repeat, soonest first. */
@@ -157,11 +196,12 @@ export interface PersonView {
 	store: StoreItem[];
 	/** The person's own. For a leader, also everyone's that are waiting for one. */
 	tickets: Ticket[];
+	fun: FunView;
 	lead?: LeaderView;
 }
 
 /** Goes up when the page starts to need something that older group Workers don't do. */
-export const ABILITY = 5;
+export const ABILITY = 6;
 
 /** What a group shows whoever is asking. A later view has a higher `version`. */
 export type GroupView = { ability: number; version: number } & (

@@ -71,6 +71,13 @@ export class Records {
 		this.sql.exec('INSERT OR REPLACE INTO facts VALUES (?, ?)', name, value);
 	}
 
+	/** Does something the first time only, such as filling a new table from an old one. */
+	once(name: string, run: () => void): void {
+		if (this.fact(name)) return;
+		run();
+		this.setFact(name, 'done');
+	}
+
 	people(): Person[] {
 		return this.sql.exec<PersonRow>('SELECT * FROM people WHERE removed IS NULL ORDER BY added, rowid').toArray().map(showPerson);
 	}

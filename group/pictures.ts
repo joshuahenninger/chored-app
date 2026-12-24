@@ -7,6 +7,13 @@ const DAY = 86_400_000;
 const MOST_BYTES = 100_000;
 const YEAR_IN_SECONDS = 31_536_000;
 
+/** Everywhere that a photo can be in use. */
+const USES = [
+	'SELECT SUBSTR(face, 2) FROM people WHERE removed IS NULL',
+	...['tasks', 'templates', 'items', 'tickets', 'goals'].map((table) => `SELECT icon FROM ${table} WHERE icon IS NOT NULL`),
+	"SELECT COALESCE(JSON_EXTRACT(value, '$.currency.icon'), '') FROM facts WHERE name = 'extras'",
+];
+
 /** Whether some text names a photo in the group. */
 export const isPhoto = (picture: string) => /^pic:[\w-]{20,64}$/.test(picture);
 
@@ -52,15 +59,7 @@ export class Pictures {
 
 	/** Deletes photos that nothing uses, such as one that someone added and then changed their mind about. */
 	private sweep(): void {
-		this.sql.exec(
-			`DELETE FROM pictures WHERE added < ? AND 'pic:' || id NOT IN (
-				SELECT SUBSTR(face, 2) FROM people WHERE removed IS NULL
-				UNION SELECT icon FROM tasks WHERE icon IS NOT NULL
-				UNION SELECT icon FROM templates WHERE icon IS NOT NULL
-				UNION SELECT icon FROM items WHERE icon IS NOT NULL
-				UNION SELECT icon FROM tickets WHERE icon IS NOT NULL
-			)`,
-			Date.now() - DAY,
-		);
+		const unused = USES.map((used) => `AND 'pic:' || id NOT IN (${used})`).join(' ');
+		this.sql.exec(`DELETE FROM pictures WHERE added < ? ${unused}`, Date.now() - DAY);
 	}
 }

@@ -54,6 +54,12 @@ const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.
 
 const weekOf = (day: number) => Math.floor((day / DAY - new Date(day).getUTCDay()) / 7);
 
+/** The number of a group's day, counting from 1970. */
+export const dayOf = (at: number, zone: string) => Math.floor(wallClock(at, zone) / DAY);
+
+/** The moment of a time on one of a group's days, in minutes after midnight. */
+export const momentOn = (day: number, minutes: number, zone: string) => momentOf(day * DAY + minutes * 60_000, zone);
+
 /** When the week began, on Sunday at midnight. */
 export function weekStart(now: number, zone: string): number {
 	const today = Math.floor(wallClock(now, zone) / DAY) * DAY;

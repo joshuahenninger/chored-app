@@ -1,5 +1,5 @@
 import { firstEmoji } from '../shared/emoji.ts';
-import type { GroupSettings, Role, Schedule, Settings, StoreItem, Template } from '../shared/api.ts';
+import type { Extras, Goal, GroupSettings, Role, Schedule, Settings, StoreItem, Template } from '../shared/api.ts';
 import { isPhoto } from './pictures.ts';
 import { Refusal } from './refusal.ts';
 import { isTimeZone } from './schedule.ts';
@@ -68,6 +68,7 @@ export interface TaskDetails extends Settings {
 	title: string;
 	icon: string | null;
 	note: string | null;
+	golden: boolean;
 	due: number | null;
 	minutes: number | null;
 	reserved: string | null;
@@ -79,6 +80,7 @@ export function readTask(input: Input): TaskDetails {
 		icon: readIcon(input),
 		note: readNote(input),
 		...readRules(input),
+		golden: 'golden' in input && readYesNo(input, 'golden'),
 		due: orNull(input, 'due', () => readTime(input, 'due')),
 		minutes: orNull(input, 'minutes', () => readWhole(input, 'minutes', WEEK_OF_MINUTES)),
 		reserved: orNull(input, 'reserved', () => readId(input, 'reserved')),
@@ -98,6 +100,21 @@ export const readPrice = (input: Input) => readWhole(input, 'price', MOST_COINS)
 
 export function readItem(input: Input): ItemDetails {
 	return { title: readTitle(input), icon: readIcon(input), note: readNote(input), price: readPrice(input), stock: readCount(input, 'stock', 0), weekly: readCount(input, 'weekly', 1) };
+}
+
+export function readExtras(input: Input): Extras {
+	const { currency } = input;
+	if (typeof currency !== 'object' || !currency) throw new Refusal({ is: 'input' });
+	const [celebrates, hasGolden, hasStreaks, hasLeaderboard] = ['celebrates', 'hasGolden', 'hasStreaks', 'hasLeaderboard'].map((field) => readYesNo(input, field)) as [boolean, boolean, boolean, boolean];
+	return { currency: { name: read(currency as Input, 'name', /^.{1,20}$/u), icon: readIcon(currency as Input) }, celebrates, hasGolden, hasStreaks, hasLeaderboard };
+}
+
+export type GoalDetails = Pick<Goal, 'title' | 'icon' | 'amount'>;
+
+export function readGoal(input: Input): GoalDetails {
+	const amount = readWhole(input, 'amount', 10_000_000);
+	if (amount < 1) throw new Refusal({ is: 'input' });
+	return { title: readTitle(input), icon: readIcon(input), amount };
 }
 
 /** Coins to give, or to take when it is below zero. */
@@ -147,6 +164,6 @@ function readSchedule(input: Input): Schedule {
 export type TemplateDetails = Omit<Template, 'id' | 'next'>;
 
 export function readTemplate(input: Input): TemplateDetails {
-	const { due: _, ...details } = readTask({ ...input, due: null });
+	const { due: _, golden: __, ...details } = readTask({ ...input, due: null });
 	return { ...details, schedule: readSchedule(input), missed: read(input, 'missed', /^(replace|add)$/) as Template['missed'] };
 }

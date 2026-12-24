@@ -36,7 +36,13 @@ export type Happening =
 	| 'ticket given'
 	| 'ticket refunded'
 	| 'coins given'
-	| 'coins taken';
+	| 'coins taken'
+	| 'task turned golden'
+	| 'extras changed'
+	| 'goal set'
+	| 'goal edited'
+	| 'goal reached'
+	| 'goal ended';
 
 export interface Happened {
 	what: Happening;
@@ -44,7 +50,7 @@ export interface Happened {
 	by: string | null;
 	/** Whom it is about. */
 	person?: string | null;
-	/** The id of the task, template, device, item or ticket it is about. */
+	/** The id of the task, template, device, item, ticket or goal it is about. */
 	about?: string;
 	/** The coins it gave the person. It is below zero when it took some. */
 	amount?: number;
@@ -100,11 +106,12 @@ export class History {
 
 	/** What people see, newest first. A person sees their own. With no person, it is everyone's. */
 	shown(person: string | null, before: number): HistoryEntry[] {
+		const whose = person ? "person = ? AND what != 'task missed' AND" : '';
 		return this.sql
 			.exec<HistoryRow>(
-				`SELECT * FROM history WHERE id < ? AND what IN (${SHOWN_NAMES}) AND (? IS NULL OR (person = ? AND what != 'task missed'))
+				`SELECT * FROM history WHERE ${whose} id < ? AND what IN (${SHOWN_NAMES})
 				ORDER BY id DESC LIMIT ${PAGE}`,
-				...[before, person, person],
+				...(person ? [person, before] : [before]),
 			)
 			.toArray()
 			.map(({ id, at, what, by_id, by_name, person, person_name, amount, details }) => {

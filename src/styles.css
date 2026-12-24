@@ -1,0 +1,85 @@
+:root {
+	color-scheme: light dark;
+	--page: light-dark(#fff8ec, #1c1826);
+	--card: light-dark(#ffffff, #292338);
+	--ink: light-dark(#2c2440, #f3eefc);
+	--quiet: light-dark(#665d7c, #b7adcb);
+	--accent: light-dark(#6a35d4, #ffc94d);
+	--on-accent: light-dark(#ffffff, #2c2440);
+	--problem: light-dark(#ffe3dc, #4d2430);
+	font: 1.0625rem/1.55 system-ui, sans-serif;
+	color: var(--ink);
+	background: var(--page);
+}
+
+body {
+	margin: 0;
+}
+
+main {
+	max-width: 36rem;
+	margin: 0 auto;
+	padding: 1.5rem 1rem 3rem;
+}
+
+h1 {
+	margin: 0;
+	font-size: 2.25rem;
+	line-height: 1.2;
+	color: var(--accent);
+}
+
+h2 {
+	margin: 0 0 0.5rem;
+}
+
+h3 {
+	margin: 1.25rem 0 0.25rem;
+	font-size: 1.0625rem;
+}
+
+p {
+	margin: 0.5rem 0;
+}
+
+header p,
+.quiet {
+	color: var(--quiet);
+}
+
+section {
+	margin-top: 1.25rem;
+	padding: 1.25rem;
+	border-radius: 1.25rem;
+	background: var(--card);
+}
+
+ol {
+	margin: 0.5rem 0;
+	padding-left: 1.5rem;
+}
+
+li {
+	margin: 0.375rem 0;
+}
+
+button {
+	width: 100%;
+	margin: 0.75rem 0;
+	padding: 0.875rem 1.25rem;
+	border: 0;
+	border-radius: 1rem;
+	font: inherit;
+	font-weight: 700;
+	color: var(--on-accent);
+	background: var(--accent);
+	cursor: pointer;
+}
+
+.problem {
+	margin: 0 0 1.25rem;
+	padding: 0.75rem 1rem;
+	border-radius: 0.75rem;
+	background: var(--problem);
+	overflow-wrap: anywhere;
+}

@@ -22,4 +22,9 @@ npm run test:browser  # drives the built page in Chrome
 2. Set its redirect address to `http://localhost:8788/`, and its allowed origin to `http://localhost:8788`.
 3. Put its ID in `.env.development.local` as `VITE_CLIENT_ID=...`.
 
-`npm run build` needs `VITE_CLIENT_ID` and `VITE_INSTALLER` for the live site. They go in `.env.production`, which waits for the live installer to have an address.
+## Publish Chored
+
+The live site is `https://chored.app`. `.env.production` has the ID of its OAuth client and the address of its installer, which are both public.
+
+1. If anything in `group/`, `installer/`, or `shared/` changed, publish the installer first: `node tools/publishInstaller.ts <file with an API token>`. The token needs **Workers Scripts Edit** and **Account Settings Read** in Chored's own Cloudflare account. New groups and updates get the group Worker that is inside the installer.
+2. Push to `main`. GitHub Actions runs the tests and publishes the page.

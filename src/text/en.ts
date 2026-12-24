@@ -3,6 +3,9 @@
 export const en = {
 	tagline: 'Do things. Earn coins. Spend them on something good.',
 
+	save: 'Save',
+	close: 'Close',
+
 	explain: {
 		title: 'Set up your group',
 		intro: "Your group's tasks and coins live in your own free Cloudflare account. The people who make Chored can't see them.",
@@ -38,18 +41,122 @@ export const en = {
 		declined: "You didn't authorize Chored, so nothing was installed. You can try again any time.",
 		notOurs: "That sign-in didn't start in this window. Try again from here.",
 		installer: "Chored's installer didn't answer. Check your connection and try again.",
-		lockedOut: 'Someone set up this group again on another device, so this one was signed out. To use this device instead, set it up again here.',
 	},
 
 	unreachable: {
 		title: "Your group isn't answering",
 		what: "Nothing is lost. Its address may need more time, or your connection may be down.",
 		again: 'Try again',
+		leader: 'If you lead the group and this keeps happening, set it up again with the same Cloudflare account.',
+		setUp: 'Set up again',
 	},
 
-	group: {
-		title: 'Your group is ready',
-		what: "It's running in your own Cloudflare account. Nobody is in it yet.",
-		since: (date: Date) => `Set up on ${date.toLocaleDateString('en', { dateStyle: 'long' })}`,
+	disconnected: {
+		title: "This device isn't connected",
+		member: 'Ask a leader for a new invite, and open it on this device.',
+		leader: 'If you lead the group, you can set it up again with the same Cloudflare account. Nothing in it is lost.',
+		setUp: 'Set up a group',
+	},
+
+	badInvite: {
+		title: "This invite doesn't work anymore",
+		what: 'An invite works once, and only for a day. Ask a leader for a new one.',
+		ok: 'OK',
+	},
+
+	join: {
+		title: (name: string) => `Are you ${name}?`,
+		what: (name: string) => `This device will open Chored as ${name}.`,
+		yes: (name: string) => `Yes, I'm ${name}`,
+		sharedTitle: 'Share this device?',
+		sharedWhat: 'Everyone in the group can use it. They tap their face to start.',
+		sharedYes: 'Share this device',
+		replaces: 'This device is already connected. If you continue, it switches to this invite.',
+		no: 'Not now',
+	},
+
+	claim: {
+		newTitle: 'Your group is installed',
+		newWhat: "You're its first leader. What should everyone call you?",
+		start: 'Start',
+		backTitle: 'Welcome back. Which one is you?',
+		someoneNew: "I'm not here",
+	},
+
+	person: {
+		name: 'First name or nickname',
+		face: 'Face',
+		faceNumber: (number: number) => `Face ${number}`,
+		moreFaces: 'More faces',
+		leader: 'Leader',
+		leaderMeans: 'Can add people, approve tasks, and run the store',
+	},
+
+	faces: {
+		title: "Who's here?",
+		hello: (name: string) => `Hi, ${name}`,
+	},
+
+	home: {
+		hello: (name: string) => `Hi, ${name}`,
+		nothingYet: 'There are no tasks yet.',
+		done: "I'm done",
+	},
+
+	people: {
+		title: 'People',
+		add: 'Add a person',
+		leader: 'Leader',
+		member: 'Member',
+		invite: 'Invite',
+		edit: 'Edit',
+		editTitle: (name: string) => `Edit ${name}`,
+		pin: 'PIN',
+	},
+
+	pin: {
+		title: (name: string) => `PIN for ${name}`,
+		what: 'A shared device asks for it. Leaders must have one to use a shared device.',
+		enter: 'Your PIN',
+		new: 'New 4-digit PIN',
+		set: 'Set a PIN',
+		change: 'Change your PIN',
+		remove: 'Remove the PIN',
+	},
+
+	invite: {
+		title: (name: string) => `Invite ${name}`,
+		what: (name: string) => `Scan this with ${name}'s device, or send the link.`,
+		sharedTitle: 'Add a shared device',
+		sharedWhat: 'Scan this with the device that everyone will use, or open the link there.',
+		code: 'A code to scan',
+		copy: 'Copy the link',
+		copied: 'Copied',
+		share: 'Send the link',
+		limits: 'It works once, and only for a day.',
+	},
+
+	devices: {
+		title: 'Devices',
+		everyone: 'Everyone',
+		name: (owner: string, about: string) => `${owner}: ${about}`,
+		isThis: 'This device',
+		seen: (date: Date) => `Last used ${date.toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}`,
+		disconnect: 'Disconnect',
+		confirm: (owner: string, about: string) => `Disconnect this device? (${owner}: ${about}) It will need a new invite.`,
+		confirmThis: 'Disconnect the device you are using now? It will need a new invite.',
+		addShared: 'Add a shared device',
+	},
+
+	trouble: {
+		offline: "Your group didn't answer. Check your connection and try again.",
+		key: "This device isn't connected anymore.",
+		notAllowed: "You can't do that anymore. Something changed since this page opened.",
+		input: "That didn't work. Check what you entered and try again.",
+		route: "Your group runs an older version that can't do this. A leader can update it by setting up again.",
+		wrongPin: "That's not the PIN.",
+		pinWait: (until: Date) => `Too many wrong PINs. Try again at ${until.toLocaleTimeString('en', { timeStyle: 'short' })}, or ask a leader to reset it.`,
+		needsPin: 'Leaders need a PIN here. Set one on your own device first.',
+		lastLeader: 'A group needs at least one leader. Make someone else a leader first.',
 	},
 };

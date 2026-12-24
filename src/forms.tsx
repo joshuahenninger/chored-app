@@ -1,0 +1,110 @@
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import type { Role } from '../shared/api.ts';
+import { Face, FacePicker, randomFace } from './Face.tsx';
+import type { Trouble } from './group.ts';
+import { en as text } from './text/en.ts';
+
+export interface PersonDetails {
+	name: string;
+	face: string;
+	role: Role;
+}
+
+/** Does something with the group, and returns what went wrong, if anything did. */
+export type Act<Input> = (input: Input) => Promise<Trouble | undefined>;
+
+export function describeTrouble(trouble: Trouble): string {
+	return trouble.is === 'pinWait' ? text.trouble.pinWait(new Date(trouble.until)) : text.trouble[trouble.is];
+}
+
+export function TroubleNote({ trouble }: { trouble: Trouble | undefined }) {
+	return (
+		trouble && (
+			<p role="alert" className="problem">
+				{describeTrouble(trouble)}
+			</p>
+		)
+	);
+}
+
+/** A panel over the page. Closing it any way calls `onClose`. */
+export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+	const dialog = useRef<HTMLDialogElement>(null);
+	const heading = useId();
+	useEffect(() => dialog.current?.showModal(), []);
+	return (
+		<dialog ref={dialog} aria-labelledby={heading} onClose={onClose}>
+			<div className="row">
+				<h2 id={heading}>{title}</h2>
+				<button type="button" className="plain" onClick={() => dialog.current?.close()}>
+					{text.close}
+				</button>
+			</div>
+			{children}
+		</dialog>
+	);
+}
+
+/** Asks for a name and a face, and for a role when `person` says there is one to choose. */
+export function PersonForm({ person, submit, onSubmit }: { person?: PersonDetails; submit: string; onSubmit: Act<PersonDetails> }) {
+	const [name, setName] = useState(person?.name ?? '');
+	const [face, setFace] = useState(() => person?.face ?? randomFace());
+	const [role, setRole] = useState<Role>(person?.role ?? 'leader');
+	const [trouble, setTrouble] = useState<Trouble>();
+	const [isBusy, setIsBusy] = useState(false);
+
+	async function save(event: FormEvent) {
+		event.preventDefault();
+		setIsBusy(true);
+		setTrouble(await onSubmit({ name: name.trim(), face, role }));
+		setIsBusy(false);
+	}
+
+	return (
+		<form onSubmit={save}>
+			<TroubleNote trouble={trouble} />
+			<div className="who">
+				<Face face={face} size={88} />
+				<label>
+					{text.person.name}
+					<input value={name} onChange={(event) => setName(event.target.value)} maxLength={30} required pattern=".*\S.*" autoComplete="off" />
+				</label>
+			</div>
+			<FacePicker face={face} onPick={setFace} />
+			{person && (
+				<label className="check">
+					<input type="checkbox" checked={role === 'leader'} onChange={(event) => setRole(event.target.checked ? 'leader' : 'member')} />
+					<span>
+						{text.person.leader}
+						<small>{text.person.leaderMeans}</small>
+					</span>
+				</label>
+			)}
+			<button disabled={isBusy}>{submit}</button>
+		</form>
+	);
+}
+
+/** Asks for four digits, and sends them when the last one is typed. */
+export function PinForm({ label, onPin }: { label: string; onPin: Act<string> }) {
+	const [pin, setPin] = useState('');
+	const [trouble, setTrouble] = useState<Trouble>();
+
+	async function type(typed: string) {
+		const digits = typed.replace(/\D/g, '').slice(0, 4);
+		setPin(digits);
+		if (digits.length < 4) return;
+		setTrouble(await onPin(digits));
+		setPin('');
+	}
+
+	return (
+		<>
+			<TroubleNote trouble={trouble} />
+			<label>
+				{label}
+				<input className="pin" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(event) => void type(event.target.value)} autoFocus />
+			</label>
+		</>
+	);
+}

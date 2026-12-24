@@ -1,20 +1,25 @@
+import type { Person } from '../shared/api.ts';
 import { leaveToApprove } from './cloudflare.ts';
-import type { Problem, Screen } from './setup.ts';
+import { Face } from './Face.tsx';
+import { GroupPage } from './GroupPage.tsx';
+import { savedGroup } from './group.ts';
+import type { Invite } from './invite.ts';
+import { dropInvite, join, type Problem, type Screen, type Show } from './setup.ts';
 import { en as text } from './text/en.ts';
 
-export function App({ screen }: { screen: Screen }) {
+export function App({ screen, show }: { screen: Screen; show: Show }) {
 	return (
 		<main>
 			<header>
 				<h1>Chored</h1>
-				<p>{text.tagline}</p>
+				{screen.is === 'explain' && <p>{text.tagline}</p>}
 			</header>
-			<Body screen={screen} />
+			<Body screen={screen} show={show} />
 		</main>
 	);
 }
 
-function Body({ screen }: { screen: Screen }) {
+function Body({ screen, show }: { screen: Screen; show: Show }) {
 	switch (screen.is) {
 		case 'explain':
 			return <Explain problem={screen.problem} />;
@@ -30,17 +35,51 @@ function Body({ screen }: { screen: Screen }) {
 					<h2>{text.unreachable.title}</h2>
 					<p>{text.unreachable.what}</p>
 					<button onClick={() => location.reload()}>{text.unreachable.again}</button>
+					<p className="quiet">{text.unreachable.leader}</p>
+					<button className="plain" onClick={() => show({ is: 'explain' })}>
+						{text.unreachable.setUp}
+					</button>
 				</section>
 			);
-		case 'group':
+		case 'disconnected':
 			return (
 				<section>
-					<h2>{text.group.title}</h2>
-					<p>{text.group.what}</p>
-					<p className="quiet">{text.group.since(new Date(screen.info.created))}</p>
+					<h2>{text.disconnected.title}</h2>
+					<p>{text.disconnected.member}</p>
+					<p>{text.disconnected.leader}</p>
+					<button className="plain" onClick={() => show({ is: 'explain' })}>
+						{text.disconnected.setUp}
+					</button>
 				</section>
 			);
+		case 'badInvite':
+			return (
+				<section>
+					<h2>{text.badInvite.title}</h2>
+					<p>{text.badInvite.what}</p>
+					<button onClick={() => void dropInvite(show)}>{text.badInvite.ok}</button>
+				</section>
+			);
+		case 'join':
+			return <Join invite={screen.invite} person={screen.person} show={show} />;
+		case 'group':
+			return <GroupPage group={screen.group} view={screen.view} show={show} />;
 	}
+}
+
+function Join({ invite, person, show }: { invite: Invite; person: Person | null; show: Show }) {
+	return (
+		<section className="join">
+			{person && <Face face={person.face} size={120} />}
+			<h2>{person ? text.join.title(person.name) : text.join.sharedTitle}</h2>
+			<p>{person ? text.join.what(person.name) : text.join.sharedWhat}</p>
+			{savedGroup() && <p className="problem">{text.join.replaces}</p>}
+			<button onClick={() => void join(invite, show)}>{person ? text.join.yes(person.name) : text.join.sharedYes}</button>
+			<button className="plain" onClick={() => void dropInvite(show)}>
+				{text.join.no}
+			</button>
+		</section>
+	);
 }
 
 function Explain({ problem }: { problem: Problem | undefined }) {

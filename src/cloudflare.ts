@@ -1,24 +1,17 @@
 // Signing in to Cloudflare, to get a permission that lasts only as long as the install.
 
+import { base64url, newSecret } from '../shared/secrets.ts';
+
 const OAUTH = 'https://dash.cloudflare.com/oauth2';
 const CLIENT_ID: string = import.meta.env.VITE_CLIENT_ID;
 const SIGN_IN = 'chored.signIn';
 
 const redirectUri = () => `${location.origin}/`;
 
-/** Random text that nobody can guess. */
-export function secret(): string {
-	return base64url(crypto.getRandomValues(new Uint8Array(32)));
-}
-
-function base64url(bytes: Uint8Array): string {
-	return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
-}
-
 /** Leaves for Cloudflare's approval screen, which comes back to this page. */
 export async function leaveToApprove(): Promise<void> {
-	const verifier = secret();
-	const state = secret();
+	const verifier = newSecret();
+	const state = newSecret();
 	const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
 	sessionStorage.setItem(SIGN_IN, JSON.stringify({ verifier, state }));
 	const query = new URLSearchParams({

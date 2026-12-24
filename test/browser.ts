@@ -23,8 +23,8 @@ async function passTo(send: Send, route: Route) {
 	await route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: await answer.text() });
 }
 
-async function newDevice(): Promise<Page> {
-	const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+async function newDevice(link = PAGE): Promise<Page> {
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'] });
 	await context.route('https://dash.cloudflare.com/**', async (route) => {
 		const url = new URL(route.request().url());
 		if (url.pathname === '/oauth2/auth') {
@@ -54,7 +54,7 @@ async function newDevice(): Promise<Page> {
 	const page = await context.newPage();
 	page.on('pageerror', (error) => pageProblems.push(error.message));
 	page.on('console', (message) => message.text().includes('Content Security Policy') && pageProblems.push(message.text()));
-	await page.goto(PAGE);
+	await page.goto(link);
 	return page;
 }
 
@@ -63,51 +63,119 @@ async function authorize(page: Page) {
 	await page.getByRole('link', { name: 'Answer' }).click();
 }
 
-const isReady = (page: Page) => page.getByRole('heading', { name: 'Your group is ready' }).waitFor({ timeout: 15_000 });
+const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click();
+const titled = (page: Page, name: string) => page.getByRole('heading', { name }).waitFor({ timeout: 15_000 });
 const says = (page: Page, text: string) => page.getByRole('alert').filter({ hasText: text }).waitFor({ timeout: 15_000 });
+const shot = async (page: Page, name: string) => process.env.SHOTS && (await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true }));
+
+/** Copies the link in the open invite, and closes it. */
+async function copyInvite(page: Page): Promise<string> {
+	await press(page, 'Copy the link');
+	await page.getByRole('button', { name: 'Copied' }).waitFor();
+	const link = await page.evaluate(() => navigator.clipboard.readText());
+	await press(page, 'Close');
+	return link;
+}
 
 try {
 	approve = false;
-	const phone = await newDevice();
-	await authorize(phone);
-	await says(phone, 'nothing was installed');
+	const laptop = await newDevice();
+	await shot(laptop, 'explain');
+	await authorize(laptop);
+	await says(laptop, 'nothing was installed');
 	assert.deepEqual(cloudflare.account.calls, []);
 
 	approve = true;
-	await authorize(phone);
-	await phone.getByText('Waiting for your group').waitFor();
-	assert.equal(phone.url(), `${PAGE}/`, 'the code leaves the address bar');
+	await authorize(laptop);
+	await laptop.getByText('Waiting for your group').waitFor();
+	assert.equal(laptop.url(), `${PAGE}/`, 'the code leaves the address bar');
 	assert.equal(log[0], `cancel ${TOKEN}`, 'the permission is canceled right after the install');
-	await phone.waitForTimeout(2500);
+	await laptop.waitForTimeout(2500);
 	assert.ok(log.filter((entry) => entry === 'dns no').length >= 2, 'the page keeps checking for the address');
 
-	await phone.reload();
-	await phone.getByText('Waiting for your group').waitFor();
+	await laptop.reload();
+	await laptop.getByText('Waiting for your group').waitFor();
 	assert.ok(!log.includes('group'), 'the group is left alone until its address exists');
 	addressExists = true;
-	await isReady(phone);
+	await titled(laptop, 'Your group is installed');
+	await laptop.getByLabel('First name or nickname').fill('Dad');
+	await shot(laptop, 'claim');
+	await press(laptop, 'Start');
+	await titled(laptop, 'Hi, Dad');
 
 	log = [];
-	await phone.reload();
-	await isReady(phone);
+	await laptop.reload();
+	await titled(laptop, 'Hi, Dad');
 	assert.ok(!log.includes('dns yes'), 'a group that was reached before opens directly');
 
-	const tablet = await newDevice();
-	await authorize(tablet);
-	await isReady(tablet);
-	await phone.reload();
-	await says(phone, 'set up this group again');
+	await press(laptop, 'Add a person');
+	await laptop.getByLabel('First name or nickname').fill('Sam');
+	await laptop.getByRole('dialog').getByRole('button', { name: 'Add a person' }).click();
+	const sam = laptop.getByRole('listitem').filter({ hasText: 'Sam' });
+	await sam.getByRole('button', { name: 'Invite' }).click();
+	await laptop.getByRole('img', { name: 'A code to scan' }).waitFor();
+	await shot(laptop, 'invite');
+	const samsLink = await copyInvite(laptop);
 
-	const stranger = await newDevice();
-	await stranger.goto(`${PAGE}/?code=stolen&state=made-up`);
+	const phone = await newDevice(samsLink);
+	await titled(phone, 'Are you Sam?');
+	await shot(phone, 'join');
+	await press(phone, "Yes, I'm Sam");
+	await titled(phone, 'Hi, Sam');
+	assert.equal(phone.url(), `${PAGE}/`, 'the invite leaves the address bar');
+	assert.equal(await phone.getByRole('heading', { name: 'People' }).count(), 0);
+
+	const late = await newDevice(samsLink);
+	await titled(late, "This invite doesn't work anymore");
+
+	await press(laptop, 'Add a shared device');
+	const tablet = await newDevice(await copyInvite(laptop));
+	await press(tablet, 'Share this device');
+	await titled(tablet, "Who's here?");
+	await shot(tablet, 'faces');
+	await press(tablet, 'Dad');
+	await says(tablet, 'Leaders need a PIN here');
+
+	await laptop.getByRole('listitem').filter({ hasText: 'Dad' }).getByRole('button', { name: 'PIN' }).click();
+	await laptop.getByLabel('New 4-digit PIN').pressSequentially('2468');
+	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+	await tablet.reload();
+	await press(tablet, 'Dad');
+	await tablet.getByLabel('Your PIN').pressSequentially('1111');
+	await says(tablet, "That's not the PIN");
+	await tablet.getByLabel('Your PIN').pressSequentially('2468');
+	await titled(tablet, 'People');
+	await press(tablet, "I'm done");
+	await press(tablet, 'Sam');
+	await titled(tablet, 'Hi, Sam');
+
+	await laptop.reload();
+	await titled(laptop, 'Devices');
+	await shot(laptop, 'home');
+	laptop.once('dialog', (dialog) => dialog.accept());
+	await laptop.getByRole('listitem').filter({ hasText: 'Sam: ' }).getByRole('button', { name: 'Disconnect' }).click();
+	await laptop.getByText('Sam: ').waitFor({ state: 'detached' });
+	await phone.reload();
+	await titled(phone, "This device isn't connected");
+
+	const newPhone = await newDevice();
+	await authorize(newPhone);
+	await titled(newPhone, 'Welcome back');
+	await press(newPhone, 'Dad');
+	await titled(newPhone, 'Hi, Dad');
+	await laptop.reload();
+	await titled(laptop, 'Hi, Dad');
+
+	await newPhone.context().route('https://*.workers.dev/**', (route) => route.abort());
+	await newPhone.reload();
+	await titled(newPhone, "Your group isn't answering");
+	await press(newPhone, 'Set up again');
+	await titled(newPhone, 'Set up your group');
+
+	const stranger = await newDevice(`${PAGE}/?code=stolen&state=made-up`);
 	await says(stranger, 'start in this window');
 
 	assert.deepEqual(pageProblems, []);
-	if (process.env.SHOTS) {
-		await stranger.goto(PAGE);
-		await stranger.screenshot({ path: `${process.env.SHOTS}/explain.png`, fullPage: true });
-		await tablet.screenshot({ path: `${process.env.SHOTS}/group.png` });
-	}
 	console.log('The browser test passed.');
 } finally {
 	await browser.close();

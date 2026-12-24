@@ -1,12 +1,13 @@
-import type { GroupInfo } from '../shared/api.ts';
+import type { GroupProblem, GroupView } from '../shared/api.ts';
 
 const SAVED = 'chored.group';
 const PATIENCE = 180_000;
 
-/** The group this device leads. */
+/** The group this device belongs to. */
 export interface SavedGroup {
 	url: string;
-	leaderKey: string;
+	/** The leader key until someone says who they are, and then this device's own secret. The group can tell which. */
+	secret: string;
 	/** Whether this device has ever reached the group's address. */
 	reached: boolean;
 }
@@ -20,20 +21,31 @@ export function saveGroup(group: SavedGroup): void {
 	localStorage.setItem(SAVED, JSON.stringify(group));
 }
 
-export type Opened = { is: 'open'; info: GroupInfo } | { is: 'lockedOut' } | { is: 'unreachable' };
+export function forgetGroup(): void {
+	localStorage.removeItem(SAVED);
+}
 
-export async function openGroup({ url, leaderKey }: SavedGroup): Promise<Opened> {
+export type Trouble = GroupProblem | { is: 'offline' };
+export type Answer<Result> = { ok: Result } | { problem: Trouble };
+
+/** Asks a group for something, such as `GET /group`. */
+export async function ask<Result = GroupView>({ url, secret }: Pick<SavedGroup, 'url' | 'secret'>, route: string, input: object = {}): Promise<Answer<Result>> {
+	const [method = '', path = ''] = route.split(' ');
 	try {
-		const response = await fetch(`${url}/group`, { headers: { authorization: `Bearer ${leaderKey}` } });
-		if (response.ok) return { is: 'open', info: await response.json() };
-		return { is: response.status === 403 ? 'lockedOut' : 'unreachable' };
+		const response = await fetch(`${url}${path}`, {
+			method,
+			headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json' },
+			...(method === 'POST' ? { body: JSON.stringify(input) } : {}),
+		});
+		const body = await response.json();
+		return response.ok ? { ok: body } : { problem: body.problem ?? { is: 'offline' } };
 	} catch {
-		return { is: 'unreachable' };
+		return { problem: { is: 'offline' } };
 	}
 }
 
 /** Waits for a newly installed group to answer. */
-export async function waitForGroup(group: SavedGroup): Promise<Opened> {
+export async function waitForGroup(group: SavedGroup): Promise<Answer<GroupView>> {
 	const deadline = Date.now() + PATIENCE;
 	/*
 		12/24/26 - JMH
@@ -45,13 +57,13 @@ export async function waitForGroup(group: SavedGroup): Promise<Opened> {
 		Reason: Opening a new group too early locks the leader out of it for half an hour.
 	*/
 	while (!(await addressExists(new URL(group.url).hostname))) {
-		if (Date.now() > deadline) return { is: 'unreachable' };
+		if (Date.now() > deadline) return { problem: { is: 'offline' } };
 		await pause();
 	}
 	// After an update, the old code can answer for a moment, and it refuses the new key.
 	for (;;) {
-		const opened = await openGroup(group);
-		if (opened.is === 'open' || Date.now() > deadline) return opened;
+		const answer = await ask(group, 'GET /group');
+		if ('ok' in answer || Date.now() > deadline) return answer;
 		await pause();
 	}
 }

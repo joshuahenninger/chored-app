@@ -1,11 +1,15 @@
 import { type ReactNode, useState } from 'react';
 import type { Person, PersonView, Task } from '../shared/api.ts';
+import { Coins } from './Coins.tsx';
 import { Face } from './Face.tsx';
 import { Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
 import type { Trouble } from './group.ts';
 import { NoteForm, SuggestForm, TaskForm } from './TaskForm.tsx';
 import { en as text } from './text/en.ts';
+
+/** How many repeating tasks the board lists before they show up. */
+const SOON = 5;
 
 type Open = { is: 'add' } | { is: 'edit'; task: Task } | { is: 'sendBack'; task: Task } | { is: 'assign'; task: Task };
 
@@ -125,10 +129,23 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 				)}
 			</Section>
 
+			{lead && (
+				<Section title={text.board.comingUp} count={lead.templates.length}>
+					{lead.templates.slice(0, SOON).map(({ id, title, next }) => (
+						<li key={id}>
+							<div>
+								<strong>{title}</strong>
+								<small>{text.board.showsUp(new Date(next))}</small>
+							</div>
+						</li>
+					))}
+				</Section>
+			)}
+
 			{open?.is === 'add' && (
 				<Sheet title={lead ? text.task.add : text.task.suggest} onClose={close}>
 					{lead ? (
-						<TaskForm lead={lead} people={people} submit={text.add} onSubmit={(task) => save('POST /tasks', task)} />
+						<TaskForm lead={lead} people={people} submit={text.add} onSubmit={(task) => save('schedule' in task ? 'POST /templates' : 'POST /tasks', task)} />
 					) : (
 						<SuggestForm onSubmit={(suggestion) => save('POST /tasks/suggest', suggestion)} />
 					)}
@@ -137,7 +154,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 			{open?.is === 'edit' && lead && (
 				<Sheet title={open.task.state.is === 'suggested' ? text.task.add : text.task.edit} onClose={close}>
 					<TaskForm
-						task={open.task}
+						start={{ task: open.task }}
 						lead={lead}
 						people={people}
 						submit={open.task.state.is === 'suggested' ? text.add : text.save}
@@ -213,19 +230,5 @@ function Assign({ people, onPick }: { people: Person[]; onPick: (person: string 
 				{text.board.backToBoard}
 			</button>
 		</>
-	);
-}
-
-/** An amount of the group's money, with its coin. */
-export function Coins({ amount }: { amount: number }) {
-	return (
-		<span className="coins">
-			<svg viewBox="0 0 24 24" width="1.25em" height="1.25em" aria-hidden="true">
-				<circle cx={12} cy={12} r={10.5} fill="#ffc94d" stroke="#b97a00" strokeWidth={2} />
-				<path d="M8 12.5l3 3 5.5-6.5" fill="none" stroke="#b97a00" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
-			</svg>
-			<span aria-hidden="true">{amount.toLocaleString('en')}</span>
-			<span className="spoken">{text.coins(amount)}</span>
-		</span>
 	);
 }

@@ -192,10 +192,30 @@ try {
 	await press(laptop, 'Add a task');
 	await laptop.getByLabel('Task', { exact: true }).fill('dishes');
 	assert.equal(await laptop.getByLabel('Reward').inputValue(), '8', 'a name brings back its latest reward');
-	await press(laptop, 'Close');
+	assert.equal(await laptop.getByLabel('Note').inputValue(), 'The pans too', 'and its note');
+	await laptop.getByLabel('Task', { exact: true }).fill('Feed the cat');
+	assert.equal(await laptop.getByLabel('Reward').inputValue(), '5');
+	await laptop.getByRole('combobox', { name: /^Repeat/ }).selectOption('Every day');
+	await laptop.getByLabel('Shows up at').fill('00:00');
+	await shot(laptop, 'repeat');
+	await press(laptop, 'Add');
+	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+	await phone.getByRole('listitem').filter({ hasText: 'Feed the cat' }).getByRole('button', { name: 'Claim' }).waitFor();
+	await titled(laptop, 'Coming up');
+
+	await press(phone, 'History');
+	await dishes(phone).getByText('Checked by Dad').waitFor();
+	await shot(phone, 'history');
+	await press(phone, 'Board');
 
 	await press(laptop, 'Group');
+	await laptop.getByText('Every day, 12:00 AM').waitFor();
 	await shot(laptop, 'manage');
+	await laptop.getByRole('listitem').filter({ hasText: 'Feed the cat' }).getByRole('button', { name: 'Edit' }).click();
+	await laptop.getByRole('combobox', { name: /^Repeat/ }).selectOption('On days of the week');
+	for (const day of ['Sun', 'Tue', 'Thu', 'Fri', 'Sat']) await laptop.getByRole('checkbox', { name: day }).uncheck({ force: true });
+	await laptop.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+	await laptop.getByText('Mon and Wed, 12:00 AM').waitFor();
 	laptop.once('dialog', (dialog) => dialog.accept());
 	await laptop.getByRole('listitem').filter({ hasText: 'Sam: ' }).getByRole('button', { name: 'Disconnect' }).click();
 	await laptop.getByText('Sam: ').waitFor({ state: 'detached' });

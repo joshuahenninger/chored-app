@@ -1,5 +1,11 @@
 // Every word the app shows, in English.
 
+import type { Schedule } from '../../shared/api.ts';
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const clock = (time: string) => new Date(`2000-01-01T${time}`).toLocaleTimeString('en', { timeStyle: 'short' });
+const dayAndTime = (date: Date) => date.toLocaleString('en', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
 export const en = {
 	tagline: 'Do things. Earn coins. Spend them on something good.',
 
@@ -10,6 +16,19 @@ export const en = {
 	duration: (minutes: number) => {
 		const [amount, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [minutes / 60, 'hour'] : [minutes / 1440, 'day'];
 		return `${amount} ${unit}${amount === 1 ? '' : 's'}`;
+	},
+
+	weekday: (day: number) => WEEKDAYS[day] ?? '',
+	/** Says when a task repeats, such as "Mon and Thu, every 2 weeks, 7:00 AM". */
+	schedule: (schedule: Schedule) => {
+		const days =
+			schedule.is === 'month'
+				? `Day ${schedule.day} of each month`
+				: schedule.days.length === 7
+					? 'Every day'
+					: new Intl.ListFormat('en').format(schedule.days.map((day) => WEEKDAYS[day] ?? ''));
+		const weeks = schedule.is === 'week' && schedule.every > 1 ? `, every ${schedule.every} weeks` : '';
+		return `${days}${weeks}, ${clock(schedule.at)}${schedule.due ? `, due by ${clock(schedule.due)}` : ''}`;
 	},
 
 	explain: {
@@ -114,6 +133,7 @@ export const en = {
 		onTheWay: (amount: number) => `${amount.toLocaleString('en')} more on the way`,
 		board: 'Board',
 		group: 'Group',
+		history: 'History',
 		done: "I'm done",
 	},
 
@@ -131,9 +151,45 @@ export const en = {
 	},
 
 	settings: {
-		title: 'Settings for new tasks',
+		title: 'Settings',
 		reward: 'Usual reward',
 		checked: 'A leader checks tasks before they pay',
+		timeZone: 'Time zone',
+	},
+
+	templates: {
+		title: 'Repeating tasks',
+		edit: 'Edit the repeating task',
+		editMeans: 'Changes apply the next time it shows up.',
+		remove: 'Stop repeating it',
+	},
+
+	history: {
+		title: 'History',
+		nothing: 'Finished tasks show up here.',
+		older: 'Show older',
+		day: (date: Date) => date.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
+		finished: (name: string, date: Date, approvedBy: string | null) =>
+			`${name}, ${date.toLocaleTimeString('en', { timeStyle: 'short' })}${approvedBy ? `. Checked by ${approvedBy}` : ''}`,
+		missed: (name: string | null) => (name ? `${name} missed it` : 'Nobody did it'),
+	},
+
+	repeat: {
+		title: 'Repeat',
+		never: "Doesn't repeat",
+		day: 'Every day',
+		week: 'On days of the week',
+		month: 'Every month',
+		days: 'Days',
+		howOften: 'How often',
+		everyWeeks: (weeks: number) => (weeks === 1 ? 'Every week' : `Every ${weeks} weeks`),
+		dayOfMonth: 'Day of the month',
+		at: 'Shows up at',
+		due: 'Due by (optional)',
+		dueTooEarly: 'It has to be due after it shows up.',
+		missed: 'If nobody claims it',
+		replace: 'The next one replaces it',
+		addUp: 'Let them add up',
 	},
 
 	board: {
@@ -143,6 +199,8 @@ export const en = {
 		nothingOpen: 'Nothing right now.',
 		suggested: 'Your ideas',
 		beingDone: 'Being done',
+		comingUp: 'Coming up',
+		showsUp: (date: Date) => `Shows up ${dayAndTime(date)}`,
 
 		claim: 'Claim',
 		edit: 'Edit',
@@ -161,8 +219,8 @@ export const en = {
 		reservedFor: (name: string) => `For ${name}`,
 		wasSentBack: (note: string) => (note ? `Not finished yet: ${note}` : 'Not finished yet.'),
 		runsOut: (date: Date) => `Finish by ${date.toLocaleString('en', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.`,
-		due: (date: Date) => `Due ${date.toLocaleString('en', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`,
-		wasDue: (date: Date) => `Was due ${date.toLocaleString('en', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`,
+		due: (date: Date) => `Due ${dayAndTime(date)}`,
+		wasDue: (date: Date) => `Was due ${dayAndTime(date)}`,
 		limit: (duration: string) => `${duration} to finish`,
 		whatIsLeft: "What's left to do? (optional)",
 		whoInstead: 'Who should do it?',

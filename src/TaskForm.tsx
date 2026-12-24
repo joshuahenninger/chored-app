@@ -1,12 +1,14 @@
 import { type FormEvent, useId, useState } from 'react';
-import type { LeaderView, Person, Task } from '../shared/api.ts';
+import type { LeaderView, Person, RememberedTask, Schedule, Task, Template } from '../shared/api.ts';
 import { type Act, TroubleNote } from './forms.tsx';
 import type { Trouble } from './group.ts';
 import { en as text } from './text/en.ts';
 
 const LIMITS = [15, 30, 60, 120, 240, 1440, 4320];
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
 export type TaskInput = Omit<Task, 'id' | 'state'>;
+export type TemplateInput = Omit<Template, 'id' | 'next'>;
 
 /** What a date field shows for a moment, in this device's time zone. */
 function toField(iso: string | null | undefined): string {
@@ -15,39 +17,97 @@ function toField(iso: string | null | undefined): string {
 	return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-export function TaskForm({ task, lead, people, submit, onSubmit }: { task?: Task; lead: LeaderView; people: Person[]; submit: string; onSubmit: Act<TaskInput> }) {
-	const [title, setTitle] = useState(task?.title ?? '');
-	const [reward, setReward] = useState(String(task?.reward ?? lead.settings.reward));
-	/** Once someone types a reward, a matching name no longer changes it. */
-	const [isRewardChosen, setIsRewardChosen] = useState(task !== undefined && task.state.is !== 'suggested');
-	const [note, setNote] = useState(task?.note ?? '');
+const today = () => toField(new Date().toISOString()).slice(0, 10);
+
+type Repeat = 'never' | 'day' | 'week' | 'month';
+
+interface RepeatFields {
+	repeat: Repeat;
+	days: number[];
+	every: number;
+	from: string;
+	day: number;
+	at: string;
+	due: string;
+	missed: Template['missed'];
+}
+
+function startRepeat(template: Template | undefined): RepeatFields {
+	const now = new Date();
+	const fresh: RepeatFields = { repeat: 'never', days: [now.getDay()], every: 1, from: today(), day: now.getDate(), at: '07:00', due: '', missed: 'replace' };
+	if (!template) return fresh;
+	const { schedule, missed } = template;
+	const common = { ...fresh, missed, at: schedule.at, due: schedule.due ?? '' };
+	if (schedule.is === 'month') return { ...common, repeat: 'month', day: schedule.day };
+	const isDaily = schedule.days.length === 7 && schedule.every === 1;
+	return { ...common, repeat: isDaily ? 'day' : 'week', days: schedule.days, every: schedule.every, from: schedule.from };
+}
+
+function toSchedule({ repeat, days, every, from, day, at, due }: RepeatFields): Schedule {
+	const times = { at, due: due || null };
+	if (repeat === 'month') return { is: 'month', day, ...times };
+	return repeat === 'day' ? { is: 'week', days: EVERY_DAY, every: 1, from, ...times } : { is: 'week', days, every, from, ...times };
+}
+
+const isDueTooEarly = ({ at, due }: RepeatFields) => due !== '' && due <= at;
+
+interface TaskFormProps {
+	/** What to change. With nothing, it is a new task, which may repeat. */
+	start?: { task: Task } | { template: Template };
+	lead: LeaderView;
+	people: Person[];
+	submit: string;
+	onSubmit: Act<TaskInput | TemplateInput>;
+}
+
+export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: TaskFormProps) {
+	const template = start && 'template' in start ? start.template : undefined;
+	const task = start && 'task' in start ? start.task : undefined;
+	const given = template ?? task;
+	const [title, setTitle] = useState(given?.title ?? '');
+	const [reward, setReward] = useState(String(given?.reward ?? lead.settings.reward));
+	const [note, setNote] = useState(given?.note ?? '');
 	const [due, setDue] = useState(toField(task?.due));
-	const [minutes, setMinutes] = useState(task?.minutes ?? 0);
-	const [reserved, setReserved] = useState(task?.reserved ?? '');
-	const [checked, setChecked] = useState(task?.checked ?? lead.settings.checked);
+	const [minutes, setMinutes] = useState(given?.minutes ?? 0);
+	const [reserved, setReserved] = useState(given?.reserved ?? '');
+	const [checked, setChecked] = useState(given?.checked ?? lead.settings.checked);
+	const [repeat, setRepeat] = useState(() => startRepeat(template));
+	/** Once someone sets anything but the name, choosing a name no longer fills in the rest. */
+	const [isTouched, setIsTouched] = useState(given !== undefined);
+	const [isMoreOpen, setIsMoreOpen] = useState(Boolean(given && (given.note || task?.due || given.minutes || given.reserved)));
 	const [trouble, setTrouble] = useState<Trouble>();
 	const [isBusy, setIsBusy] = useState(false);
 	const names = useId();
+	const repeats = repeat.repeat !== 'never';
+	const isImpossible = (repeat.repeat === 'week' && repeat.days.length === 0) || (repeats && isDueTooEarly(repeat));
+
+	function touch<Value>(set: (value: Value) => void) {
+		return (value: Value) => {
+			setIsTouched(true);
+			set(value);
+		};
+	}
 
 	function typeTitle(typed: string) {
 		setTitle(typed);
-		const before = lead.recent.find((recent) => recent.title.toLowerCase() === typed.trim().toLowerCase());
-		if (!isRewardChosen) setReward(String(before?.reward ?? lead.settings.reward));
+		if (isTouched) return;
+		const fresh: RememberedTask = { title: '', note: null, ...lead.settings, minutes: null, reserved: null };
+		const before = lead.remembered.find((known) => known.title.toLowerCase() === typed.trim().toLowerCase()) ?? fresh;
+		setNote(before.note ?? '');
+		setReward(String(before.reward));
+		setChecked(before.checked);
+		setMinutes(before.minutes ?? 0);
+		setReserved(before.reserved ?? '');
+		if (before.note || before.minutes || before.reserved) setIsMoreOpen(true);
 	}
 
 	async function save(event: FormEvent) {
 		event.preventDefault();
 		setIsBusy(true);
-		const input = {
-			title: title.trim(),
-			note: note.trim() || null,
-			reward: Number(reward),
-			checked,
-			due: due ? new Date(due).toISOString() : null,
-			minutes: minutes || null,
-			reserved: reserved || null,
-		};
-		setTrouble(await onSubmit(input));
+		const details = { title: title.trim(), note: note.trim() || null, reward: Number(reward), checked, minutes: minutes || null, reserved: reserved || null };
+		setTrouble(
+			await onSubmit(repeats ? { ...details, schedule: toSchedule(repeat), missed: repeat.missed } : { ...details, due: due ? new Date(due).toISOString() : null }),
+		);
 		setIsBusy(false);
 	}
 
@@ -59,39 +119,30 @@ export function TaskForm({ task, lead, people, submit, onSubmit }: { task?: Task
 				<input value={title} onChange={(event) => typeTitle(event.target.value)} list={names} maxLength={80} required pattern=".*\S.*" autoComplete="off" autoFocus />
 			</label>
 			<datalist id={names}>
-				{lead.recent.map((recent) => (
-					<option key={recent.title} value={recent.title} />
+				{lead.remembered.map((known) => (
+					<option key={known.title} value={known.title} />
 				))}
 			</datalist>
 			<label>
 				{text.task.reward}
-				<input
-					type="number"
-					inputMode="numeric"
-					min={0}
-					max={100_000}
-					step={1}
-					required
-					value={reward}
-					onChange={(event) => {
-						setReward(event.target.value);
-						setIsRewardChosen(true);
-					}}
-				/>
+				<input type="number" inputMode="numeric" min={0} max={100_000} step={1} required value={reward} onChange={(event) => touch(setReward)(event.target.value)} />
 			</label>
-			<details open={Boolean(task && (task.note || task.due || task.minutes || task.reserved))}>
+			{!task && <RepeatPicker fields={repeat} mustRepeat={template !== undefined} onChange={setRepeat} />}
+			<details open={isMoreOpen} onToggle={(event) => setIsMoreOpen(event.currentTarget.open)}>
 				<summary>{text.task.more}</summary>
 				<label>
 					{text.task.note}
-					<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={500} rows={2} />
+					<textarea value={note} onChange={(event) => touch(setNote)(event.target.value)} maxLength={500} rows={2} />
 				</label>
-				<label>
-					{text.task.due}
-					<input type="datetime-local" value={due} onChange={(event) => setDue(event.target.value)} />
-				</label>
+				{!repeats && (
+					<label>
+						{text.task.due}
+						<input type="datetime-local" value={due} onChange={(event) => setDue(event.target.value)} />
+					</label>
+				)}
 				<label>
 					{text.task.limit}
-					<select value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}>
+					<select value={minutes} onChange={(event) => touch(setMinutes)(Number(event.target.value))}>
 						<option value={0}>{text.task.noLimit}</option>
 						{LIMITS.map((limit) => (
 							<option key={limit} value={limit}>
@@ -102,7 +153,7 @@ export function TaskForm({ task, lead, people, submit, onSubmit }: { task?: Task
 				</label>
 				<label>
 					{text.task.who}
-					<select value={reserved} onChange={(event) => setReserved(event.target.value)}>
+					<select value={reserved} onChange={(event) => touch(setReserved)(event.target.value)}>
 						<option value="">{text.task.anyone}</option>
 						{people.map(({ id, name }) => (
 							<option key={id} value={id}>
@@ -112,12 +163,87 @@ export function TaskForm({ task, lead, people, submit, onSubmit }: { task?: Task
 					</select>
 				</label>
 				<label className="check">
-					<input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />
+					<input type="checkbox" checked={checked} onChange={(event) => touch(setChecked)(event.target.checked)} />
 					<span>{text.task.checked}</span>
 				</label>
 			</details>
-			<button disabled={isBusy}>{submit}</button>
+			<button disabled={isBusy || isImpossible}>{submit}</button>
 		</form>
+	);
+}
+
+function RepeatPicker({ fields, mustRepeat, onChange }: { fields: RepeatFields; mustRepeat: boolean; onChange: (fields: RepeatFields) => void }) {
+	const { repeat, days, every, day, at, due, missed } = fields;
+	const set = (change: Partial<RepeatFields>) => onChange({ ...fields, ...change });
+	const choices: Repeat[] = mustRepeat ? ['day', 'week', 'month'] : ['never', 'day', 'week', 'month'];
+	return (
+		<>
+			<label>
+				{text.repeat.title}
+				<select value={repeat} onChange={(event) => set({ repeat: event.target.value as Repeat })}>
+					{choices.map((choice) => (
+						<option key={choice} value={choice}>
+							{text.repeat[choice]}
+						</option>
+					))}
+				</select>
+			</label>
+			{repeat !== 'never' && (
+				<div className="repeat">
+					{repeat === 'week' && (
+						<>
+							<fieldset className="days">
+								<legend>{text.repeat.days}</legend>
+								{EVERY_DAY.map((weekday) => (
+									<label key={weekday}>
+										<input
+											type="checkbox"
+											checked={days.includes(weekday)}
+											onChange={(event) => set({ days: event.target.checked ? [...days, weekday] : days.filter((other) => other !== weekday) })}
+										/>
+										<span>{text.weekday(weekday)}</span>
+									</label>
+								))}
+							</fieldset>
+							<label>
+								{text.repeat.howOften}
+								<select value={every} onChange={(event) => set({ every: Number(event.target.value), from: today() })}>
+									{[1, 2, 3, 4].map((weeks) => (
+										<option key={weeks} value={weeks}>
+											{text.repeat.everyWeeks(weeks)}
+										</option>
+									))}
+								</select>
+							</label>
+						</>
+					)}
+					{repeat === 'month' && (
+						<label>
+							{text.repeat.dayOfMonth}
+							<input type="number" inputMode="numeric" min={1} max={31} required value={day || ''} onChange={(event) => set({ day: Number(event.target.value) })} />
+						</label>
+					)}
+					<div className="pair">
+						<label>
+							{text.repeat.at}
+							<input type="time" required value={at} onChange={(event) => set({ at: event.target.value })} />
+						</label>
+						<label>
+							{text.repeat.due}
+							<input type="time" value={due} onChange={(event) => set({ due: event.target.value })} />
+						</label>
+					</div>
+					{isDueTooEarly(fields) && <p className="problem">{text.repeat.dueTooEarly}</p>}
+					<label>
+						{text.repeat.missed}
+						<select value={missed} onChange={(event) => set({ missed: event.target.value as Template['missed'] })}>
+							<option value="replace">{text.repeat.replace}</option>
+							<option value="add">{text.repeat.addUp}</option>
+						</select>
+					</label>
+				</div>
+			)}
+		</>
 	);
 }
 

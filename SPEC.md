@@ -32,15 +32,17 @@ The board is the home screen. Everyone in the group sees the same one, and it up
 - **Being done** shows who is working on what.
 - The person's coins and streak are at the top, and the group goal is under them.
 
-A leader also sees **Needs you**, with tasks to check and tickets to hand over.
+A leader also sees **Needs you**, with tasks to check and tickets to hand over, and **Coming up**, with the next repeating tasks and when they show up.
 
 ## Creating a task
 
-1. A leader selects **+**, and types a name. Templates that match show as they type, and choosing one fills in the rest.
+1. A leader selects **+**, and types a name. Names used before show as they type, and choosing one fills in the rest.
 2. They set the reward. It starts at the last reward used for that name, or the group's usual one.
-3. They select **Add**.
+3. They select **Add**. To make it a repeating task, they set **Repeat** first.
 
-**More options** has a note, a due time, a time limit, who it's for, whether a leader checks it, and **Repeat**. Turning on **Repeat** or selecting **Save as template** makes a template, so there is no separate template form to learn.
+**More options** has a note, a due time, a time limit, who it's for, and whether a leader checks it.
+
+The group remembers the options of every task it has had, so nobody has to save one to use it again. A template is a task that repeats. It is made with the same form, so there is no separate one to learn.
 
 Members can suggest a task. A leader sets the reward and adds it.
 
@@ -57,11 +59,22 @@ The group's default is in settings. A task or template can change it under **Mor
 
 ## Scheduled tasks
 
-- A template can add its task on a schedule. The group's Worker does this even when nobody has the app open.
+- A template adds its task every day, on chosen days of every one to four weeks, or on a day of the month. In a shorter month, that is the last day.
+- It has the time that the task shows up, and may have a time that it is due the same day.
+- The group's Worker adds the task even when nobody has the app open.
 - When the next one is due, an unclaimed old one leaves the board and is recorded as missed. Leaders can see what was missed.
 - A template can let missed tasks add up instead, for things like "Read 20 minutes."
 - A claimed task stays with the person who claimed it.
 - Missing a task never costs coins.
+- An edit to a template applies the next time its task shows up.
+
+## History
+
+The group records everything that happens, with who did it and when. That covers tasks from being added to being paid or missed, and changes to templates, people, devices, and settings.
+
+An entry keeps the names, the reward, and the task's other details as they were at that moment. Renaming a task or removing a person later never changes it. Entries are never changed or deleted.
+
+**History** shows finished tasks, with who did each one, when, what it paid, and who checked it. Leaders see everyone's, and what was missed. Members see their own.
 
 ## Store
 
@@ -121,7 +134,9 @@ The group's Worker keeps everything in one SQLite database, and it makes every c
 interface Person { id: string; name: string; face: string; /* four digits that pick the parts of a drawn face */ role: 'leader' | 'member'; pin?: string } // the PIN is stored hashed
 interface Device { id: string; secret: string; person?: string; acting?: string; about: string } // a shared device has no person, and remembers who tapped. The secret is stored hashed
 
-interface Template { id: string; title: string; reward: number; checked: boolean; schedule?: Schedule; missed: 'replace' | 'add up' }
+interface Template { id: string; title: string; reward: number; checked: boolean; schedule: Schedule; missed: 'replace' | 'add' }
+
+interface Happening { id: number; at: number; what: string; by?: string; person?: string; about?: string; amount?: number; details: object } // also keeps the names of both people
 
 interface Task {
 	id: string; // for a scheduled task, its template and due time, so it can't be added twice
@@ -146,7 +161,7 @@ interface Ticket { id: string; person: string; item: string; paid: number; state
 
 - A balance is the sum of a person's coin entries. Entries are never changed or deleted. A correction is a new entry.
 - The reward is copied to the task when it is created, so changing a template never changes work in progress.
-- The group has one time zone, which decides when a day starts.
+- The group has one time zone, which decides when a day starts. It comes from the first leader's device, and leaders can change it.
 
 ## Privacy and security
 

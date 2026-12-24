@@ -1,15 +1,16 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { encode } from 'uqr';
-import type { Device, LeaderView, Person, PersonView, Settings } from '../shared/api.ts';
-import { Coins } from './Board.tsx';
+import type { Device, GroupSettings, LeaderView, Person, PersonView, Template } from '../shared/api.ts';
+import { Coins } from './Coins.tsx';
 import { Face, randomFace } from './Face.tsx';
 import { type Act, PersonForm, PinForm, Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
 import { inviteLink } from './invite.ts';
+import { TaskForm } from './TaskForm.tsx';
 import { en as text } from './text/en.ts';
 
-type Open = { is: 'add' } | { is: 'edit'; person: Person } | { is: 'pin'; person: Person } | { is: 'invite'; person: Person | null };
+type Open = { is: 'add' } | { is: 'edit'; person: Person } | { is: 'pin'; person: Person } | { is: 'invite'; person: Person | null } | { is: 'template'; template: Template };
 
 /** Where leaders look after the people, the devices, and the settings. */
 export function ManagePage({ view, lead, group, change }: { view: PersonView; lead: LeaderView; group: SavedGroup; change: Change }) {
@@ -53,9 +54,43 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 				</ul>
 				<button onClick={() => setOpen({ is: 'add' })}>{text.people.add}</button>
 			</section>
+			{lead.templates.length > 0 && (
+				<section>
+					<h2>{text.templates.title}</h2>
+					<ul className="list">
+						{lead.templates.map((template) => (
+							<li key={template.id}>
+								<div>
+									<strong>{template.title}</strong>
+									<small>{text.schedule(template.schedule)}</small>
+								</div>
+								<Coins amount={template.reward} />
+								<button className="small" onClick={() => setOpen({ is: 'template', template })}>
+									{text.people.edit}
+								</button>
+							</li>
+						))}
+					</ul>
+				</section>
+			)}
 			<Devices devices={lead.devices} people={people} change={change} onShare={() => setOpen({ is: 'invite', person: null })} />
 			<SettingsForm settings={lead.settings} onSubmit={(settings) => change('POST /settings', settings)} />
 
+			{open?.is === 'template' && (
+				<Sheet title={text.templates.edit} onClose={close}>
+					<p className="quiet">{text.templates.editMeans}</p>
+					<TaskForm
+						start={{ template: open.template }}
+						lead={lead}
+						people={people}
+						submit={text.save}
+						onSubmit={(details) => save('POST /templates/edit', { ...details, template: open.template.id })}
+					/>
+					<button className="plain" onClick={() => void save('POST /templates/remove', { template: open.template.id })}>
+						{text.templates.remove}
+					</button>
+				</Sheet>
+			)}
 			{open?.is === 'add' && (
 				<Sheet title={text.people.add} onClose={close}>
 					<PersonForm person={{ name: '', face: randomFace(), role: 'member' }} submit={text.people.add} onSubmit={(person) => save('POST /people', person)} />
@@ -105,15 +140,17 @@ export function SetPin({ person, isOwnDevice, save }: { person: Person; isOwnDev
 	);
 }
 
-function SettingsForm({ settings, onSubmit }: { settings: Settings; onSubmit: Act<Settings> }) {
+function SettingsForm({ settings, onSubmit }: { settings: GroupSettings; onSubmit: Act<GroupSettings> }) {
 	const [checked, setChecked] = useState(settings.checked);
 	const [reward, setReward] = useState(String(settings.reward));
+	const [timeZone, setTimeZone] = useState(settings.timeZone);
 	const [trouble, setTrouble] = useState<Trouble>();
-	const isSaved = checked === settings.checked && Number(reward) === settings.reward;
+	const isSaved = checked === settings.checked && Number(reward) === settings.reward && timeZone === settings.timeZone;
+	const zones = [...new Set([settings.timeZone, ...Intl.supportedValuesOf('timeZone')])].sort();
 
 	async function save(event: FormEvent) {
 		event.preventDefault();
-		setTrouble(await onSubmit({ checked, reward: Number(reward) }));
+		setTrouble(await onSubmit({ checked, reward: Number(reward), timeZone }));
 	}
 
 	return (
@@ -128,6 +165,16 @@ function SettingsForm({ settings, onSubmit }: { settings: Settings; onSubmit: Ac
 				<label className="check">
 					<input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />
 					<span>{text.settings.checked}</span>
+				</label>
+				<label>
+					{text.settings.timeZone}
+					<select value={timeZone} onChange={(event) => setTimeZone(event.target.value)}>
+						{zones.map((zone) => (
+							<option key={zone} value={zone}>
+								{zone.replaceAll('_', ' ')}
+							</option>
+						))}
+					</select>
 				</label>
 				<button disabled={isSaved}>{text.save}</button>
 			</form>

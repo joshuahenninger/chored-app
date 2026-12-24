@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GroupView, Person, PersonView } from '../shared/api.ts';
-import { Board, Coins } from './Board.tsx';
+import { Board } from './Board.tsx';
+import { Coins } from './Coins.tsx';
 import { Face } from './Face.tsx';
 import { PersonForm, PinForm, Sheet, TroubleNote } from './forms.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
+import { HistoryPage } from './HistoryPage.tsx';
 import { aboutThisDevice } from './invite.ts';
 import { follow } from './live.ts';
 import { ManagePage, SetPin } from './ManagePage.tsx';
@@ -51,7 +53,7 @@ export function GroupPage({ group, view: first, show }: { group: SavedGroup; vie
 		case 'faces':
 			return <Faces people={view.people} change={change} />;
 		case 'person':
-			return <Home view={view} group={group} change={change} />;
+			return <Home view={view} version={view.version} group={group} change={change} />;
 	}
 }
 
@@ -60,7 +62,7 @@ function Claim({ group, leaders, show }: { group: SavedGroup; leaders: Person[];
 	const [trouble, setTrouble] = useState<Trouble>();
 
 	async function claim(who: object): Promise<Trouble | undefined> {
-		const answer = await ask<{ secret: string }>(group, 'POST /claim', { ...who, about: aboutThisDevice() });
+		const answer = await ask<{ secret: string }>(group, 'POST /claim', { ...who, about: aboutThisDevice(), timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 		if ('ok' in answer) {
 			await connect(group.url, answer.ok.secret, show);
 			return undefined;
@@ -127,9 +129,9 @@ function Faces({ people, change }: { people: Person[]; change: Change }) {
 	);
 }
 
-function Home({ view, group, change }: { view: PersonView; group: SavedGroup; change: Change }) {
+function Home({ view, version, group, change }: { view: PersonView; version: number; group: SavedGroup; change: Change }) {
 	const { you, isShared, tasks, coins, lead } = view;
-	const [isManaging, setIsManaging] = useState(false);
+	const [tab, setTab] = useState<'board' | 'group' | 'history'>('board');
 	const [isSettingPin, setIsSettingPin] = useState(false);
 
 	useEffect(() => {
@@ -169,18 +171,20 @@ function Home({ view, group, change }: { view: PersonView; group: SavedGroup; ch
 				)}
 			</section>
 
-			{lead && (
-				<nav>
-					<button aria-current={!isManaging} onClick={() => setIsManaging(false)}>
-						{text.home.board}
-					</button>
-					<button aria-current={isManaging} onClick={() => setIsManaging(true)}>
-						{text.home.group}
-					</button>
-				</nav>
-			)}
+			<nav>
+				{(['board', 'history', 'group'] as const).map(
+					(name) =>
+						(name !== 'group' || lead) && (
+							<button key={name} aria-current={tab === name} onClick={() => setTab(name)}>
+								{text.home[name]}
+							</button>
+						),
+				)}
+			</nav>
 
-			{lead && isManaging ? <ManagePage view={view} lead={lead} group={group} change={change} /> : <Board view={view} change={change} />}
+			{tab === 'history' && <HistoryPage key={you.id} group={group} version={version} />}
+			{tab === 'group' && lead && <ManagePage view={view} lead={lead} group={group} change={change} />}
+			{(tab === 'board' || (tab === 'group' && !lead)) && <Board view={view} change={change} />}
 
 			{isSettingPin && (
 				<Sheet title={text.pin.title(you.name)} onClose={() => setIsSettingPin(false)}>

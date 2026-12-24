@@ -1,9 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { GroupProblem, GroupView, InviteView } from '../shared/api.ts';
+import { ABILITY, type GroupProblem, type GroupView, type InviteView, type LeaderView } from '../shared/api.ts';
 import { newSecret, sha256 } from '../shared/secrets.ts';
-import { type Input, readAbout, readFace, readId, readName, readPin, readRole } from './input.ts';
+import { type Input, orNull, readAbout, readFace, readId, readName, readNote, readPin, readRole, readSettings, readTask, readTitle, type TaskDetails } from './input.ts';
 import { type DeviceRow, type PersonRow, Records, showPerson } from './records.ts';
 import { Refusal } from './refusal.ts';
+import { Tasks } from './tasks.ts';
 
 export interface Env {
 	GROUP: DurableObjectNamespace<Group>;
@@ -32,6 +33,8 @@ const STATUS: Record<GroupProblem['is'], number> = {
 	needsPin: 403,
 	route: 404,
 	lastLeader: 409,
+	taken: 409,
+	changed: 409,
 	pinWait: 429,
 };
 
@@ -53,12 +56,14 @@ function only<Is extends Caller['is']>(is: Is, run: (group: Group, caller: Calle
 	};
 }
 
-function leader(run: (group: Group, input: Input) => unknown): Route {
+function leader(run: (group: Group, input: Input, person: PersonRow) => unknown): Route {
 	return only('person', (group, { person }, input) => {
 		if (person.role !== 'leader') throw new Refusal({ is: 'notAllowed' });
-		return run(group, input);
+		return run(group, input, person);
 	});
 }
+
+const taskId = (input: Input) => readId(input, 'task');
 
 const ROUTES: Record<string, Route> = {
 	'GET /group': () => undefined,
@@ -74,25 +79,46 @@ const ROUTES: Record<string, Route> = {
 	}),
 	'POST /people': leader((group, input) => void group.records.addPerson(readName(input), readFace(input), readRole(input))),
 	'POST /people/edit': leader((group, input) => group.editPerson(input)),
+	'POST /people/remove': leader((group, input, person) => group.removePerson(readId(input, 'person'), person)),
 	'POST /people/pin': leader((group, input) => group.setPin(readId(input, 'person'), input)),
 	'POST /invites': leader((group, input) => group.invite(input)),
 	'POST /devices/disconnect': leader((group, input) => group.records.removeDevice(readId(input, 'device'))),
+	'POST /settings': leader((group, input) => group.tasks.saveSettings(readSettings(input))),
+	'POST /tasks': leader((group, input) => group.tasks.add(group.readTask(input))),
+	'POST /tasks/edit': leader((group, input) => group.tasks.edit(taskId(input), group.readTask(input))),
+	'POST /tasks/remove': leader((group, input) => group.tasks.remove(taskId(input))),
+	'POST /tasks/assign': leader((group, input) => group.tasks.assign(taskId(input), orNull(input, 'person', () => group.records.person(readId(input, 'person')).id))),
+	'POST /tasks/approve': leader((group, input) => group.tasks.approve(taskId(input))),
+	'POST /tasks/send-back': leader((group, input) => group.tasks.sendBack(taskId(input), readNote(input))),
+	'POST /tasks/suggest': only('person', (group, { person }, input) => group.tasks.suggest(readTitle(input), readNote(input), person.id)),
+	'POST /tasks/claim': only('person', (group, { person }, input) => group.tasks.claim(taskId(input), person.id)),
+	'POST /tasks/give-back': only('person', (group, { person }, input) => group.tasks.giveBack(taskId(input), person.id)),
+	'POST /tasks/done': only('person', (group, { person }, input) => group.tasks.finish(taskId(input), person)),
 };
+
+/** The protocol that a live page asks for. */
+const LIVE = 'chored';
 
 /** One group's people, devices and rules. */
 export class Group extends DurableObject<Env> {
 	readonly records = new Records(this.ctx.storage.sql);
+	readonly tasks = new Tasks(this.ctx.storage.sql, this.records);
 
 	override async fetch(request: Request): Promise<Response> {
 		const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: { ...CORS, 'cache-control': 'no-store' } });
 		try {
-			const secretHash = await sha256(request.headers.get('authorization')?.replace(/^Bearer /, '') ?? '');
+			// A browser can't add headers to a live connection, so its secret comes in the list of protocols.
+			const [, protocolSecret] = request.headers.get('sec-websocket-protocol')?.split(/, */) ?? [];
+			const secretHash = await sha256(request.headers.get('authorization')?.replace(/^Bearer /, '') ?? protocolSecret ?? '');
 			const input: unknown = request.method === 'POST' ? await request.json().catch(() => null) : {};
+			if (this.tasks.expire()) await this.changed();
 			const caller = this.identify(secretHash);
+			if (request.headers.get('upgrade') === 'websocket') return this.goLive(caller);
 			const route = ROUTES[`${request.method} ${new URL(request.url).pathname}`];
 			if (!route) throw new Refusal({ is: 'route' });
 			if (typeof input !== 'object' || !input) throw new Refusal({ is: 'input' });
 			const result = await route(this, caller, input as Input, secretHash);
+			if (request.method === 'POST') await this.changed();
 			return answer(result ?? this.view(this.identify(secretHash)));
 		} catch (error) {
 			if (error instanceof Refusal) return answer({ problem: error.problem }, STATUS[error.problem.is]);
@@ -105,10 +131,9 @@ export class Group extends DurableObject<Env> {
 		const device = this.records.deviceBySecret(secretHash);
 		if (device) {
 			this.records.markSeen(device, now);
-			if (device.person) return { is: 'person', device, person: this.records.person(device.person) };
-			if (!device.acting || device.acting_until < now) return { is: 'faces', device };
-			this.records.setActing(device.id, device.acting, now + STAY);
-			return { is: 'person', device, person: this.records.person(device.acting) };
+			const caller = this.callerOn(device, now);
+			if (caller.is === 'person' && !device.person) this.records.setActing(device.id, device.acting, now + STAY);
+			return caller;
 		}
 		const invite = this.records.invite(secretHash, now);
 		if (invite) return { is: 'invite', person: invite.person ? this.records.person(invite.person) : null };
@@ -116,17 +141,78 @@ export class Group extends DurableObject<Env> {
 		throw new Refusal({ is: 'key' });
 	}
 
+	private callerOn(device: DeviceRow, now: number): CallerWho<'person' | 'faces'> {
+		const id = device.person ?? (device.acting_until >= now ? device.acting : null);
+		return id ? { is: 'person', device, person: this.records.person(id) } : { is: 'faces', device };
+	}
+
+	/** Keeps a connection open that gets the device's view after every change. */
+	private goLive(caller: Caller): Response {
+		if (!('device' in caller)) throw new Refusal({ is: 'notAllowed' });
+		const { 0: client, 1: server } = new WebSocketPair();
+		this.ctx.acceptWebSocket(server, [caller.device.id]);
+		this.ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
+		server.send(JSON.stringify(this.view(caller)));
+		return new Response(null, { status: 101, webSocket: client, headers: { 'sec-websocket-protocol': LIVE } });
+	}
+
+	/** Shows every live page the group as it is now, and wakes the group when the next claim runs out. */
+	private async changed(): Promise<void> {
+		this.records.setFact('version', String(this.version() + 1));
+		for (const socket of this.ctx.getWebSockets()) {
+			if (socket.readyState !== WebSocket.OPEN) continue;
+			const [id = ''] = this.ctx.getTags(socket);
+			const device = this.records.device(id);
+			if (device) {
+				socket.send(JSON.stringify(this.view(this.callerOn(device, Date.now()))));
+				continue;
+			}
+			// Closing can take ten seconds to reach a page, so this tells it first.
+			const news: { problem: GroupProblem } = { problem: { is: 'key' } };
+			socket.send(JSON.stringify(news));
+			socket.close();
+		}
+		const next = this.tasks.nextExpiry();
+		if (next) await this.ctx.storage.setAlarm(next);
+		else await this.ctx.storage.deleteAlarm();
+	}
+
+	override async alarm(): Promise<void> {
+		this.tasks.expire();
+		await this.changed();
+	}
+
+	private version(): number {
+		return Number(this.records.fact('version') ?? 0);
+	}
+
 	private view(caller: Caller): GroupView {
 		const people = this.records.people();
+		const now = { ability: ABILITY, version: this.version() };
 		switch (caller.is) {
 			case 'setup':
-				return { is: 'setup', leaders: people.filter(({ role }) => role === 'leader') };
+				return { ...now, is: 'setup', leaders: people.filter(({ role }) => role === 'leader') };
 			case 'faces':
-				return { is: 'faces', people };
+				return { ...now, is: 'faces', people };
 			case 'person': {
 				const { device, person } = caller;
-				const view: GroupView = { is: 'person', you: showPerson(person), isShared: !device.person, people };
-				return person.role === 'leader' ? { ...view, devices: this.records.devices(device.id) } : view;
+				const view: GroupView = {
+					...now,
+					is: 'person',
+					you: showPerson(person),
+					isShared: !device.person,
+					people,
+					tasks: this.tasks.board(person),
+					coins: this.tasks.balance(person.id),
+				};
+				if (person.role !== 'leader') return view;
+				const lead: LeaderView = {
+					devices: this.records.devices(device.id),
+					settings: this.tasks.settings(),
+					recent: this.tasks.recent(),
+					coins: Object.fromEntries(people.map(({ id }) => [id, this.tasks.balance(id)])),
+				};
+				return { ...view, lead };
 			}
 			case 'invite':
 				throw new Refusal({ is: 'notAllowed' });
@@ -189,6 +275,20 @@ export class Group extends DurableObject<Env> {
 			throw new Refusal({ is: 'needsPin' });
 		}
 		this.records.setActing(device.id, id, now + STAY);
+	}
+
+	readTask(input: Input): TaskDetails {
+		const details = readTask(input);
+		if (details.reserved) this.records.person(details.reserved);
+		return details;
+	}
+
+	removePerson(id: string, { id: leader }: PersonRow): void {
+		const person = this.records.person(id);
+		// Leaders can't remove themselves, so a group always has one.
+		if (person.id === leader) throw new Refusal({ is: 'lastLeader' });
+		this.tasks.freeAllOf(id);
+		this.records.removePerson(id);
 	}
 
 	async setPin(id: string, input: Input): Promise<void> {

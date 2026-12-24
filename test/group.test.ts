@@ -1,47 +1,23 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import type { Device, GroupView, Person } from '../shared/api.ts';
 import { sha256 } from '../shared/secrets.ts';
-import { startFakeCloudflare } from './fakeCloudflare.ts';
-
-type LeaderView = Extract<GroupView, { is: 'person' }> & { devices: Device[] };
+import { startFamily } from './family.ts';
 
 const MINUTE = 60_000;
-let cloudflare: Awaited<ReturnType<typeof startFakeCloudflare>>;
-let dad: string;
+let family: Awaited<ReturnType<typeof startFamily>>;
+let { cloudflare, call, dad, lead, invite, add, connect }: typeof family = {} as typeof family;
 
 beforeEach(async () => {
-	cloudflare = await startFakeCloudflare();
-	await cloudflare.install(await sha256('leader-key'));
-	dad = (await call('leader-key', 'POST /claim', { name: 'Dad', face: '0000', about: 'Laptop' })).body.secret;
+	family = await startFamily();
+	({ cloudflare, call, dad, lead, invite, add, connect } = family);
 });
 afterEach(() => cloudflare.stop());
-
-async function call(secret: string | undefined, route: string, input: object = {}) {
-	const [method = '', path = ''] = route.split(' ');
-	const response = await cloudflare.group(path, {
-		method,
-		headers: secret ? { authorization: `Bearer ${secret}` } : {},
-		...(method === 'POST' ? { body: JSON.stringify(input) } : {}),
-	});
-	return { status: response.status, body: (await response.json()) as any };
-}
-
-const lead = async (route: string, input?: object): Promise<LeaderView> => (await call(dad, route, input)).body;
-
-async function add(name: string, role = 'member'): Promise<Person> {
-	const { people } = await lead('POST /people', { name, face: '1234', role });
-	return people.at(-1) as Person;
-}
-
-const invite = async (person: string | null): Promise<string> => (await call(dad, 'POST /invites', { person })).body.invite;
-const connect = async (person: string | null): Promise<string> => (await call(await invite(person), 'POST /join', { about: 'Phone' })).body.secret;
 
 test('the leader key makes one leader and then stops working', async () => {
 	expect(await lead('GET /group')).toMatchObject({
 		is: 'person',
 		isShared: false,
 		you: { name: 'Dad', role: 'leader', hasPin: false },
-		devices: [{ about: 'Laptop', isThis: true }],
+		lead: { devices: [{ about: 'Laptop', isThis: true }] },
 	});
 	expect(await call('leader-key', 'GET /group')).toEqual({ status: 401, body: { problem: { is: 'key' } } });
 });
@@ -91,15 +67,24 @@ test('only a leader can use what is for leaders', async () => {
 	const tablet = await connect(null);
 	const link = await invite(sam.id);
 	await cloudflare.install(await sha256('unused-key'));
-	expect((await call(phone, 'GET /group')).body).not.toHaveProperty('devices');
+	expect((await call(phone, 'GET /group')).body).not.toHaveProperty('lead');
 
+	const { tasks } = await lead('POST /tasks', { title: 'Dishes', note: null, reward: 5, checked: true, due: null, minutes: null, reserved: null });
+	const task = tasks[0]?.id;
 	const before = await lead('GET /group');
 	const forLeaders: [string, object][] = [
+		['POST /settings', { checked: false, reward: 1 }],
+		['POST /tasks', { ...tasks[0], title: 'More' }],
+		['POST /tasks/edit', { ...tasks[0], task, reward: 500 }],
+		['POST /tasks/assign', { task, person: sam.id }],
+		['POST /tasks/assign', { task, person: null }],
+		['POST /tasks/remove', { task }],
 		['POST /people', { name: 'Eve', face: '0000', role: 'leader' }],
 		['POST /people/edit', { person: sam.id, name: 'Sam', face: '1234', role: 'leader' }],
 		['POST /people/pin', { person: before.you.id, pin: '1111' }],
 		['POST /invites', { person: before.you.id }],
-		['POST /devices/disconnect', { device: before.devices.at(-1)?.id }],
+		['POST /people/remove', { person: sam.id }],
+		['POST /devices/disconnect', { device: before.lead.devices.at(-1)?.id }],
 	];
 	for (const [route, input] of forLeaders) {
 		for (const secret of [phone, tablet, link, 'unused-key']) expect([route, (await call(secret, route, input)).status]).toEqual([route, 403]);
@@ -132,7 +117,7 @@ test('a leader needs a PIN on a shared device', async () => {
 	expect(await call(tablet, 'POST /tap', { person: you.id })).toEqual({ status: 403, body: { problem: { is: 'needsPin' } } });
 	await lead('POST /pin', { pin: '2468' });
 	expect((await call(tablet, 'POST /tap', { person: you.id })).body).toEqual({ problem: { is: 'wrongPin' } });
-	expect((await call(tablet, 'POST /tap', { person: you.id, pin: '2468' })).body).toMatchObject({ you: { name: 'Dad' }, devices: [{}, {}] });
+	expect((await call(tablet, 'POST /tap', { person: you.id, pin: '2468' })).body).toMatchObject({ you: { name: 'Dad' }, lead: { devices: [{}, {}] } });
 	await lead('POST /pin', { pin: null });
 	expect((await call(tablet, 'GET /group')).body.is).toBe('faces');
 });
@@ -175,9 +160,9 @@ test('a leader can reset a PIN that is waiting', async () => {
 test('a disconnected device is out at once', async () => {
 	const sam = await add('Sam');
 	const phone = await connect(sam.id);
-	const { devices } = await lead('GET /group');
+	const { devices } = (await lead('GET /group')).lead;
 	const device = devices.find(({ person }) => person === sam.id)?.id;
-	expect((await lead('POST /devices/disconnect', { device })).devices).toHaveLength(1);
+	expect((await lead('POST /devices/disconnect', { device })).lead.devices).toHaveLength(1);
 	expect((await call(phone, 'GET /group')).status).toBe(401);
 });
 
@@ -188,7 +173,7 @@ test('a group always keeps a leader', async () => {
 	await add('Mom', 'leader');
 	const after = (await call(dad, 'POST /people/edit', stepDown)).body;
 	expect(after).toMatchObject({ you: { role: 'member' } });
-	expect(after).not.toHaveProperty('devices');
+	expect(after).not.toHaveProperty('lead');
 });
 
 test('names, faces, roles and PINs are checked', async () => {
@@ -198,4 +183,18 @@ test('names, faces, roles and PINs are checked', async () => {
 	expect((await call(dad, 'POST /pin', { pin: '123' })).status).toBe(400);
 	expect((await call(dad, 'POST /invites', { person: 'nobody' })).status).toBe(400);
 	expect((await lead('GET /group')).people).toHaveLength(1);
+});
+
+test('removing a person disconnects them and frees what they had', async () => {
+	const sam = await add('Sam');
+	const phone = await connect(sam.id);
+	const link = await invite(sam.id);
+	const { tasks } = await lead('POST /tasks', { title: 'Dishes', note: null, reward: 5, checked: true, due: null, minutes: null, reserved: sam.id });
+	await call(phone, 'POST /tasks/claim', { task: tasks[0]?.id });
+	const after = await lead('POST /people/remove', { person: sam.id });
+	expect(after.people.map(({ name }) => name)).toEqual(['Dad']);
+	expect(after.tasks).toMatchObject([{ state: { is: 'open' }, reserved: null }]);
+	expect((await call(phone, 'GET /group')).status).toBe(401);
+	expect((await call(link, 'GET /invite')).status).toBe(401);
+	expect((await call(dad, 'POST /people/remove', { person: after.you.id })).status).toBe(409);
 });

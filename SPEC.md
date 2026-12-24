@@ -44,12 +44,14 @@ A leader also sees **Needs you**, with tasks to check and tickets to hand over.
 
 Members can suggest a task. A leader sets the reward and adds it.
 
+A leader can edit or delete a task until someone claims it.
+
 ## Getting paid
 
 1. A member claims a task and selects **Done**.
 2. If a leader checks it, the coins show as "on the way" and the task joins the leaders' list.
 3. A leader approves it with a tap, or sends it back with a note. The coins arrive on approval.
-4. If nobody checks it, the coins arrive at once.
+4. If nobody checks it, the coins arrive at once. A leader's own tasks also pay at once, because they could approve them anyway.
 
 The group's default is in settings. A task or template can change it under **More options**.
 
@@ -88,6 +90,7 @@ Version 1 has all of these. A leader can turn each extra off.
 - A shared device goes back to the faces after two minutes without a touch, or when the person selects **I'm done**.
 - People choose their own PIN on their own device. A leader can set or remove anyone's PIN from any device. Members can't choose one on a shared device, because anyone could tap a face that has no PIN and lock its owner out.
 - A leader can disconnect a device.
+- A leader can remove a person, but not themselves. That disconnects the person's devices, and any task they have goes back to the board unpaid. Their coin entries stay on record.
 - A leader can make another person a leader. A group always has at least one.
 
 ## Claims
@@ -129,7 +132,8 @@ interface Task {
 	due?: string;
 	state:
 		| { is: 'open' }
-		| { is: 'claimed'; by: string; at: string }
+		| { is: 'suggested'; by: string } // waiting for a leader to set its reward
+		| { is: 'claimed'; by: string; until?: string; sentBack?: string }
 		| { is: 'done'; by: string; at: string } // waiting for a leader
 		| { is: 'paid'; by: string; at: string }
 		| { is: 'missed'; at: string };
@@ -151,6 +155,10 @@ interface Ticket { id: string; person: string; item: string; paid: number; state
 - The group's Worker checks the person and their role on every request. Hiding a button is never the only protection.
 - The page contacts only its own address, the installer, Cloudflare, and the group's Worker. It has no analytics or ads.
 - The leader who owns the Cloudflare account can read and change everything in it.
+
+## Updates
+
+The page changes when we publish it, but a group's Worker changes only when its leader sets up again. When the page needs something that the group's Worker can't do, it asks for an update instead of opening.
 
 ## Limits
 

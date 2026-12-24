@@ -10,6 +10,8 @@ export type PersonRow = {
 	pin: string | null;
 	pin_misses: number;
 	pin_wait: number;
+	/** When a leader removed them. Their coins stay on record. */
+	removed: number | null;
 };
 
 export type DeviceRow = {
@@ -46,6 +48,8 @@ export class Records {
 	constructor(sql: SqlStorage) {
 		this.sql = sql;
 		sql.exec(TABLES);
+		const columns = sql.exec<{ name: string }>("SELECT name FROM pragma_table_info('people')").toArray();
+		if (!columns.some(({ name }) => name === 'removed')) sql.exec('ALTER TABLE people ADD COLUMN removed INTEGER');
 		sql.exec("INSERT OR IGNORE INTO facts VALUES ('created', ?)", new Date().toISOString());
 	}
 
@@ -62,11 +66,11 @@ export class Records {
 	}
 
 	people(): Person[] {
-		return this.sql.exec<PersonRow>('SELECT * FROM people ORDER BY added, rowid').toArray().map(showPerson);
+		return this.sql.exec<PersonRow>('SELECT * FROM people WHERE removed IS NULL ORDER BY added, rowid').toArray().map(showPerson);
 	}
 
 	person(id: string): PersonRow {
-		const person = this.first<PersonRow>('SELECT * FROM people WHERE id = ?', id);
+		const person = this.first<PersonRow>('SELECT * FROM people WHERE id = ? AND removed IS NULL', id);
 		if (!person) throw new Refusal({ is: 'input' });
 		return person;
 	}
@@ -85,6 +89,14 @@ export class Records {
 		this.sql.exec('UPDATE people SET name = ?, face = ?, role = ? WHERE id = ?', name, face, role, id);
 	}
 
+	/** Takes a person out of the group, along with their devices and invites. */
+	removePerson(id: string): void {
+		this.endActing(id);
+		this.sql.exec('DELETE FROM devices WHERE person = ?', id);
+		this.sql.exec('DELETE FROM invites WHERE person = ?', id);
+		this.sql.exec('UPDATE people SET removed = ?, pin = NULL WHERE id = ?', Date.now(), id);
+	}
+
 	setPin(id: string, pin: string | null): void {
 		this.sql.exec('UPDATE people SET pin = ?, pin_misses = 0, pin_wait = 0 WHERE id = ?', pin, id);
 	}
@@ -95,6 +107,10 @@ export class Records {
 
 	deviceBySecret(secret: string): DeviceRow | undefined {
 		return this.first<DeviceRow>('SELECT * FROM devices WHERE secret = ?', secret);
+	}
+
+	device(id: string): DeviceRow | undefined {
+		return this.first<DeviceRow>('SELECT * FROM devices WHERE id = ?', id);
 	}
 
 	devices(thisDevice: string): Device[] {

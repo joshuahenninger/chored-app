@@ -1,0 +1,231 @@
+import { type ReactNode, useState } from 'react';
+import type { Person, PersonView, Task } from '../shared/api.ts';
+import { Face } from './Face.tsx';
+import { Sheet, TroubleNote } from './forms.tsx';
+import type { Change } from './GroupPage.tsx';
+import type { Trouble } from './group.ts';
+import { NoteForm, SuggestForm, TaskForm } from './TaskForm.tsx';
+import { en as text } from './text/en.ts';
+
+type Open = { is: 'add' } | { is: 'edit'; task: Task } | { is: 'sendBack'; task: Task } | { is: 'assign'; task: Task };
+
+export function Board({ view, change }: { view: PersonView; change: Change }) {
+	const { you, people, tasks, lead } = view;
+	const [open, setOpen] = useState<Open>();
+	const [trouble, setTrouble] = useState<Trouble>();
+	const [isBusy, setIsBusy] = useState(false);
+	const close = () => setOpen(undefined);
+
+	async function act(route: string, input: object) {
+		setIsBusy(true);
+		setTrouble(await change(route, input));
+		setIsBusy(false);
+	}
+
+	/** Closes the open sheet when the change worked. */
+	async function save(route: string, input: object) {
+		const problem = await change(route, input);
+		if (!problem) {
+			setTrouble(undefined);
+			close();
+		}
+		return problem;
+	}
+
+	const nameOf = (id: string) => people.find((person) => person.id === id)?.name ?? '';
+	const button = (label: string, onClick: () => void, className = 'small') => (
+		<button className={className} disabled={isBusy} onClick={onClick}>
+			{label}
+		</button>
+	);
+	const card = (task: Task, actions: ReactNode, status?: string) => (
+		<TaskCard key={task.id} task={task} status={status} reservedFor={task.reserved && task.reserved !== you.id ? nameOf(task.reserved) : undefined}>
+			{actions}
+		</TaskCard>
+	);
+
+	const needsYou = tasks.filter(({ state }) => lead && (state.is === 'done' || state.is === 'suggested'));
+	const suggested = tasks.filter(({ state }) => !lead && state.is === 'suggested');
+	const mine = tasks.filter(({ state }) => (state.is === 'claimed' || (state.is === 'done' && !lead)) && state.by === you.id);
+	const open_ = tasks.filter(({ state }) => state.is === 'open');
+	const beingDone = tasks.filter(({ state }) => (state.is === 'claimed' || (state.is === 'done' && !lead)) && state.by !== you.id);
+
+	return (
+		<>
+			<TroubleNote trouble={trouble} />
+
+			<Section title={text.board.needsYou} count={needsYou.length}>
+				{needsYou.map((task) =>
+					task.state.is === 'suggested'
+						? card(
+								task,
+								<>
+									{button(text.board.addIt, () => setOpen({ is: 'edit', task }), 'small go')}
+									{button(text.board.noThanks, () => void act('POST /tasks/remove', { task: task.id }))}
+								</>,
+								text.board.suggestedBy(nameOf(task.state.by)),
+							)
+						: card(
+								task,
+								<>
+									{button(text.board.approve, () => void act('POST /tasks/approve', { task: task.id }), 'small go')}
+									{button(text.board.sendBack, () => setOpen({ is: 'sendBack', task }))}
+								</>,
+								task.state.is === 'done' ? text.board.doneBy(nameOf(task.state.by)) : undefined,
+							),
+				)}
+			</Section>
+
+			<Section title={text.board.mine} count={mine.length}>
+				{mine.map((task) =>
+					task.state.is === 'claimed'
+						? card(
+								task,
+								<>
+									{button(text.board.done, () => void act('POST /tasks/done', { task: task.id }), 'small go')}
+									{button(text.board.giveBack, () => void act('POST /tasks/give-back', { task: task.id }))}
+								</>,
+								[
+									task.state.sentBack === null ? '' : text.board.wasSentBack(task.state.sentBack),
+									task.state.until ? text.board.runsOut(new Date(task.state.until)) : '',
+								].join(' '),
+							)
+						: card(task, null, text.board.waiting),
+				)}
+			</Section>
+
+			<section>
+				<h2>{text.board.open}</h2>
+				{open_.length === 0 && <p className="quiet">{text.board.nothingOpen}</p>}
+				<ul className="list">
+					{open_.map((task) =>
+						card(
+							task,
+							<>
+								{(!task.reserved || task.reserved === you.id) && button(text.board.claim, () => void act('POST /tasks/claim', { task: task.id }), 'small go')}
+								{lead && button(text.board.edit, () => setOpen({ is: 'edit', task }))}
+							</>,
+						),
+					)}
+				</ul>
+				<button onClick={() => setOpen({ is: 'add' })}>{lead ? text.task.add : text.task.suggest}</button>
+			</section>
+
+			<Section title={text.board.suggested} count={suggested.length}>
+				{suggested.map((task) => card(task, null, text.board.waiting))}
+			</Section>
+
+			<Section title={text.board.beingDone} count={beingDone.length}>
+				{beingDone.map((task) =>
+					card(
+						task,
+						lead && button(text.board.change, () => setOpen({ is: 'assign', task })),
+						'by' in task.state ? (task.state.is === 'done' ? text.board.doneBy(nameOf(task.state.by)) : text.board.doing(nameOf(task.state.by))) : undefined,
+					),
+				)}
+			</Section>
+
+			{open?.is === 'add' && (
+				<Sheet title={lead ? text.task.add : text.task.suggest} onClose={close}>
+					{lead ? (
+						<TaskForm lead={lead} people={people} submit={text.add} onSubmit={(task) => save('POST /tasks', task)} />
+					) : (
+						<SuggestForm onSubmit={(suggestion) => save('POST /tasks/suggest', suggestion)} />
+					)}
+				</Sheet>
+			)}
+			{open?.is === 'edit' && lead && (
+				<Sheet title={open.task.state.is === 'suggested' ? text.task.add : text.task.edit} onClose={close}>
+					<TaskForm
+						task={open.task}
+						lead={lead}
+						people={people}
+						submit={open.task.state.is === 'suggested' ? text.add : text.save}
+						onSubmit={(task) => save('POST /tasks/edit', { ...task, task: open.task.id })}
+					/>
+					{open.task.state.is === 'open' && (
+						<button className="plain" onClick={() => void save('POST /tasks/remove', { task: open.task.id })}>
+							{text.task.remove}
+						</button>
+					)}
+				</Sheet>
+			)}
+			{open?.is === 'sendBack' && (
+				<Sheet title={text.board.sendBack} onClose={close}>
+					<NoteForm label={text.board.whatIsLeft} submit={text.board.sendBack} onSubmit={(note) => save('POST /tasks/send-back', { task: open.task.id, note })} />
+				</Sheet>
+			)}
+			{open?.is === 'assign' && (
+				<Sheet title={open.task.title} onClose={close}>
+					<Assign people={people} onPick={(person) => save('POST /tasks/assign', { task: open.task.id, person })} />
+				</Sheet>
+			)}
+		</>
+	);
+}
+
+function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+	if (count === 0) return null;
+	return (
+		<section>
+			<h2>{title}</h2>
+			<ul className="list">{children}</ul>
+		</section>
+	);
+}
+
+function TaskCard({ task, status, reservedFor, children }: { task: Task; status: string | undefined; reservedFor: string | undefined; children: ReactNode }) {
+	const due = task.due ? new Date(task.due) : undefined;
+	const details = [
+		reservedFor && text.board.reservedFor(reservedFor),
+		due && (due < new Date() ? text.board.wasDue(due) : text.board.due(due)),
+		task.state.is === 'open' && task.minutes && text.board.limit(text.duration(task.minutes)),
+	].filter(Boolean);
+	return (
+		<li>
+			<div>
+				<strong>{task.title}</strong>
+				{status?.trim() && <small>{status}</small>}
+				{details.length > 0 && <small>{details.join(' · ')}</small>}
+				{task.note && <small className="note">{task.note}</small>}
+			</div>
+			{task.state.is !== 'suggested' && <Coins amount={task.reward} />}
+			<div className="actions">{children}</div>
+		</li>
+	);
+}
+
+function Assign({ people, onPick }: { people: Person[]; onPick: (person: string | null) => Promise<Trouble | undefined> }) {
+	const [trouble, setTrouble] = useState<Trouble>();
+	return (
+		<>
+			<TroubleNote trouble={trouble} />
+			<p>{text.board.whoInstead}</p>
+			<div className="tapFaces">
+				{people.map(({ id, name, face }) => (
+					<button key={id} onClick={async () => setTrouble(await onPick(id))}>
+						<Face face={face} />
+						{name}
+					</button>
+				))}
+			</div>
+			<button className="plain" onClick={async () => setTrouble(await onPick(null))}>
+				{text.board.backToBoard}
+			</button>
+		</>
+	);
+}
+
+/** An amount of the group's money, with its coin. */
+export function Coins({ amount }: { amount: number }) {
+	return (
+		<span className="coins">
+			<svg viewBox="0 0 24 24" width="1.25em" height="1.25em" aria-hidden="true">
+				<circle cx={12} cy={12} r={10.5} fill="#ffc94d" stroke="#b97a00" strokeWidth={2} />
+				<path d="M8 12.5l3 3 5.5-6.5" fill="none" stroke="#b97a00" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+			</svg>
+			<span aria-hidden="true">{amount.toLocaleString('en')}</span>
+			<span className="spoken">{text.coins(amount)}</span>
+		</span>
+	);
+}

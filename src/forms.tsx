@@ -14,7 +14,9 @@ export interface PersonDetails {
 export type Act<Input> = (input: Input) => Promise<Trouble | undefined>;
 
 export function describeTrouble(trouble: Trouble): string {
-	return trouble.is === 'pinWait' ? text.trouble.pinWait(new Date(trouble.until)) : text.trouble[trouble.is];
+	if (trouble.is === 'pinWait') return text.trouble.pinWait(new Date(trouble.until));
+	if (trouble.is === 'taken') return text.trouble.taken(trouble.by);
+	return text.trouble[trouble.is];
 }
 
 export function TroubleNote({ trouble }: { trouble: Trouble | undefined }) {

@@ -4,7 +4,13 @@ export const en = {
 	tagline: 'Do things. Earn coins. Spend them on something good.',
 
 	save: 'Save',
+	add: 'Add',
 	close: 'Close',
+	coins: (amount: number) => (amount === 1 ? '1 coin' : `${amount.toLocaleString('en')} coins`),
+	duration: (minutes: number) => {
+		const [amount, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [minutes / 60, 'hour'] : [minutes / 1440, 'day'];
+		return `${amount} ${unit}${amount === 1 ? '' : 's'}`;
+	},
 
 	explain: {
 		title: 'Set up your group',
@@ -49,6 +55,12 @@ export const en = {
 		again: 'Try again',
 		leader: 'If you lead the group and this keeps happening, set it up again with the same Cloudflare account.',
 		setUp: 'Set up again',
+	},
+
+	outdated: {
+		title: 'Your group needs an update',
+		what: 'A leader does it by setting up again with the same Cloudflare account. Nothing in the group is lost, and every device stays connected.',
+		update: 'Update the group',
 	},
 
 	disconnected: {
@@ -99,7 +111,9 @@ export const en = {
 
 	home: {
 		hello: (name: string) => `Hi, ${name}`,
-		nothingYet: 'There are no tasks yet.',
+		onTheWay: (amount: number) => `${amount.toLocaleString('en')} more on the way`,
+		board: 'Board',
+		group: 'Group',
 		done: "I'm done",
 	},
 
@@ -112,6 +126,65 @@ export const en = {
 		edit: 'Edit',
 		editTitle: (name: string) => `Edit ${name}`,
 		pin: 'PIN',
+		remove: (name: string) => `Remove ${name}`,
+		confirmRemove: (name: string) => `Remove ${name} from the group? Their devices are disconnected, and any tasks they have go back to the board unpaid. Check their finished tasks first.`,
+	},
+
+	settings: {
+		title: 'Settings for new tasks',
+		reward: 'Usual reward',
+		checked: 'A leader checks tasks before they pay',
+	},
+
+	board: {
+		needsYou: 'Needs you',
+		mine: 'Mine',
+		open: 'Up for grabs',
+		nothingOpen: 'Nothing right now.',
+		suggested: 'Your ideas',
+		beingDone: 'Being done',
+
+		claim: 'Claim',
+		edit: 'Edit',
+		done: 'Done',
+		giveBack: 'Give back',
+		approve: 'Approve',
+		sendBack: 'Send back',
+		addIt: 'Add it',
+		noThanks: 'No thanks',
+		change: 'Change',
+
+		waiting: 'Waiting for a leader',
+		doneBy: (name: string) => `Done by ${name}`,
+		doing: (name: string) => `${name} is on it`,
+		suggestedBy: (name: string) => `${name}'s idea`,
+		reservedFor: (name: string) => `For ${name}`,
+		wasSentBack: (note: string) => (note ? `Not finished yet: ${note}` : 'Not finished yet.'),
+		runsOut: (date: Date) => `Finish by ${date.toLocaleString('en', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.`,
+		due: (date: Date) => `Due ${date.toLocaleString('en', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`,
+		wasDue: (date: Date) => `Was due ${date.toLocaleString('en', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`,
+		limit: (duration: string) => `${duration} to finish`,
+		whatIsLeft: "What's left to do? (optional)",
+		whoInstead: 'Who should do it?',
+		backToBoard: 'Put it back on the board',
+	},
+
+	task: {
+		add: 'Add a task',
+		edit: 'Edit the task',
+		remove: 'Delete the task',
+		name: 'Task',
+		reward: 'Reward',
+		more: 'More options',
+		note: 'Note',
+		due: 'Due',
+		limit: 'Time to finish it after claiming',
+		noLimit: 'No limit',
+		who: "Who it's for",
+		anyone: 'Anyone',
+		checked: 'A leader checks it before it pays',
+		suggest: 'Suggest a task',
+		suggestWhat: 'A leader decides the reward and adds it.',
 	},
 
 	pin: {
@@ -157,6 +230,8 @@ export const en = {
 		wrongPin: "That's not the PIN.",
 		pinWait: (until: Date) => `Too many wrong PINs. Try again at ${until.toLocaleTimeString('en', { timeStyle: 'short' })}, or ask a leader to reset it.`,
 		needsPin: 'Leaders need a PIN here. Set one on your own device first.',
+		taken: (by: string) => `${by} got that one first.`,
+		changed: 'That task just changed. This is how it looks now.',
 		lastLeader: 'A group needs at least one leader. Make someone else a leader first.',
 	},
 };

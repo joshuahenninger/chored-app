@@ -1,4 +1,4 @@
-import type { GroupView, InstallAnswer, InstallProblem, InstallRequest, InviteView, Person } from '../shared/api.ts';
+import { ABILITY, type GroupView, type InstallAnswer, type InstallProblem, type InstallRequest, type InviteView, type Person } from '../shared/api.ts';
 import { newSecret, sha256 } from '../shared/secrets.ts';
 import { cancelToken, getToken, takeReturn } from './cloudflare.ts';
 import { ask, forgetGroup, type SavedGroup, savedGroup, saveGroup, waitForGroup } from './group.ts';
@@ -10,6 +10,8 @@ export type Screen =
 	| { is: 'explain'; problem?: Problem }
 	| { is: 'working'; on: 'signIn' | 'install' | 'address' | 'open' }
 	| { is: 'unreachable' }
+	/** The group's Worker is too old for this page. */
+	| { is: 'outdated' }
 	/** A leader disconnected this device, or its key was already used. */
 	| { is: 'disconnected' }
 	/** The invite was used before, or is more than a day old. */
@@ -96,6 +98,7 @@ async function open(group: SavedGroup, show: Show): Promise<void> {
 	const answer = await (group.reached ? ask(group, 'GET /group') : waitForGroup(group));
 	if ('problem' in answer) return answer.problem.is === 'key' ? lose(show) : show({ is: 'unreachable' });
 	saveGroup({ ...group, reached: true });
+	if (!(answer.ok.ability >= ABILITY)) return show({ is: 'outdated' });
 	show({ is: 'group', group, view: answer.ok });
 }
 

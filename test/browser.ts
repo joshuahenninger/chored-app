@@ -51,6 +51,13 @@ async function newDevice(link = PAGE): Promise<Page> {
 		log.push('group');
 		return passTo(cloudflare.group, route);
 	});
+	await context.routeWebSocket('wss://*.workers.dev/**', async (route) => {
+		const { webSocket } = await cloudflare.group('/live', { headers: { upgrade: 'websocket', 'sec-websocket-protocol': route.protocols().join(', ') } });
+		if (!webSocket) return route.close();
+		route.onMessage((message) => webSocket.send(String(message)));
+		webSocket.addEventListener('message', ({ data }) => route.send(String(data)));
+		webSocket.accept();
+	});
 	const page = await context.newPage();
 	page.on('pageerror', (error) => pageProblems.push(error.message));
 	page.on('console', (message) => message.text().includes('Content Security Policy') && pageProblems.push(message.text()));
@@ -108,6 +115,7 @@ try {
 	await titled(laptop, 'Hi, Dad');
 	assert.ok(!log.includes('dns yes'), 'a group that was reached before opens directly');
 
+	await press(laptop, 'Group');
 	await press(laptop, 'Add a person');
 	await laptop.getByLabel('First name or nickname').fill('Sam');
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Add a person' }).click();
@@ -123,7 +131,7 @@ try {
 	await press(phone, "Yes, I'm Sam");
 	await titled(phone, 'Hi, Sam');
 	assert.equal(phone.url(), `${PAGE}/`, 'the invite leaves the address bar');
-	assert.equal(await phone.getByRole('heading', { name: 'People' }).count(), 0);
+	assert.equal(await phone.getByRole('button', { name: 'Group' }).count(), 0);
 
 	const late = await newDevice(samsLink);
 	await titled(late, "This invite doesn't work anymore");
@@ -139,23 +147,58 @@ try {
 	await laptop.getByRole('listitem').filter({ hasText: 'Dad' }).getByRole('button', { name: 'PIN' }).click();
 	await laptop.getByLabel('New 4-digit PIN').pressSequentially('2468');
 	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
-	await tablet.reload();
 	await press(tablet, 'Dad');
 	await tablet.getByLabel('Your PIN').pressSequentially('1111');
 	await says(tablet, "That's not the PIN");
 	await tablet.getByLabel('Your PIN').pressSequentially('2468');
-	await titled(tablet, 'People');
+	await titled(tablet, 'Hi, Dad');
 	await press(tablet, "I'm done");
 	await press(tablet, 'Sam');
 	await titled(tablet, 'Hi, Sam');
 
-	await laptop.reload();
-	await titled(laptop, 'Devices');
-	await shot(laptop, 'home');
+
+	await press(laptop, 'Board');
+	await press(laptop, 'Add a task');
+	await laptop.getByLabel('Task', { exact: true }).fill('Dishes');
+	await laptop.getByLabel('Reward').fill('8');
+	await laptop.getByText('More options').click();
+	await laptop.getByLabel('Note').fill('The pans too');
+	await shot(laptop, 'task');
+	await press(laptop, 'Add');
+	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+	const dishes = (page: Page) => page.getByRole('listitem').filter({ hasText: 'Dishes' });
+
+	// Nothing below reloads a page, so every step also proves that the others hear about it.
+	await Promise.all([phone, tablet].map((page) => dishes(page).getByRole('button', { name: 'Claim' }).waitFor()));
+	await dishes(phone).getByRole('button', { name: 'Claim' }).click();
+	await dishes(laptop).getByText('Sam is on it').waitFor();
+	await dishes(phone).getByRole('button', { name: 'Done' }).click();
+	await phone.getByText('8 more on the way').waitFor();
+	await dishes(laptop).getByRole('button', { name: 'Send back' }).click();
+	await laptop.getByLabel("What's left to do?").fill('Dry them');
+	await laptop.getByRole('dialog').getByRole('button', { name: 'Send back' }).click();
+	await dishes(phone).getByText('Not finished yet: Dry them').waitFor();
+	await dishes(phone).getByRole('button', { name: 'Done' }).click();
+	await press(phone, 'Suggest a task');
+	await phone.getByLabel('Task', { exact: true }).fill('Wash the car');
+	await phone.getByRole('dialog').getByRole('button', { name: 'Suggest a task' }).click();
+	await laptop.getByText("Sam's idea").waitFor();
+	await shot(laptop, 'board');
+	await shot(phone, 'member');
+	await dishes(laptop).getByRole('button', { name: 'Approve' }).click();
+	await phone.getByText('8 coins', { exact: true }).waitFor();
+	await dishes(phone).waitFor({ state: 'detached' });
+
+	await press(laptop, 'Add a task');
+	await laptop.getByLabel('Task', { exact: true }).fill('dishes');
+	assert.equal(await laptop.getByLabel('Reward').inputValue(), '8', 'a name brings back its latest reward');
+	await press(laptop, 'Close');
+
+	await press(laptop, 'Group');
+	await shot(laptop, 'manage');
 	laptop.once('dialog', (dialog) => dialog.accept());
 	await laptop.getByRole('listitem').filter({ hasText: 'Sam: ' }).getByRole('button', { name: 'Disconnect' }).click();
 	await laptop.getByText('Sam: ').waitFor({ state: 'detached' });
-	await phone.reload();
 	await titled(phone, "This device isn't connected");
 
 	const newPhone = await newDevice();
@@ -165,6 +208,11 @@ try {
 	await titled(newPhone, 'Hi, Dad');
 	await laptop.reload();
 	await titled(laptop, 'Hi, Dad');
+
+	const old = { is: 'person', you: { id: 'x', name: 'Dad', face: '0000', role: 'leader', hasPin: false }, isShared: false, people: [], devices: [] };
+	await newPhone.context().route('https://*.workers.dev/**', (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' }, json: old }));
+	await newPhone.reload();
+	await titled(newPhone, 'Your group needs an update');
 
 	await newPhone.context().route('https://*.workers.dev/**', (route) => route.abort());
 	await newPhone.reload();

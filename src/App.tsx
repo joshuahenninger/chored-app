@@ -41,6 +41,14 @@ function Body({ screen, show }: { screen: Screen; show: Show }) {
 					</button>
 				</section>
 			);
+		case 'outdated':
+			return (
+				<section>
+					<h2>{text.outdated.title}</h2>
+					<p>{text.outdated.what}</p>
+					<button onClick={() => show({ is: 'explain' })}>{text.outdated.update}</button>
+				</section>
+			);
 		case 'disconnected':
 			return (
 				<section>

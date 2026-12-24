@@ -1,0 +1,216 @@
+import { type FormEvent, useEffect, useState } from 'react';
+import { encode } from 'uqr';
+import type { Device, LeaderView, Person, PersonView, Settings } from '../shared/api.ts';
+import { Coins } from './Board.tsx';
+import { Face, randomFace } from './Face.tsx';
+import { type Act, PersonForm, PinForm, Sheet, TroubleNote } from './forms.tsx';
+import type { Change } from './GroupPage.tsx';
+import { ask, type SavedGroup, type Trouble } from './group.ts';
+import { inviteLink } from './invite.ts';
+import { en as text } from './text/en.ts';
+
+type Open = { is: 'add' } | { is: 'edit'; person: Person } | { is: 'pin'; person: Person } | { is: 'invite'; person: Person | null };
+
+/** Where leaders look after the people, the devices, and the settings. */
+export function ManagePage({ view, lead, group, change }: { view: PersonView; lead: LeaderView; group: SavedGroup; change: Change }) {
+	const { you, isShared, people } = view;
+	const [open, setOpen] = useState<Open>();
+	const close = () => setOpen(undefined);
+
+	/** Closes the open sheet when the change worked. */
+	const save = async (route: string, input: object) => {
+		const trouble = await change(route, input);
+		if (!trouble) close();
+		return trouble;
+	};
+
+	return (
+		<>
+			<section>
+				<h2>{text.people.title}</h2>
+				<ul className="list">
+					{people.map((person) => (
+						<li key={person.id}>
+							<Face face={person.face} />
+							<div>
+								<strong>{person.name}</strong>
+								<small>{person.role === 'leader' ? text.people.leader : text.people.member}</small>
+							</div>
+							<Coins amount={lead.coins[person.id] ?? 0} />
+							<div className="actions">
+								<button className="small" onClick={() => setOpen({ is: 'invite', person })}>
+									{text.people.invite}
+								</button>
+								<button className="small" onClick={() => setOpen({ is: 'edit', person })}>
+									{text.people.edit}
+								</button>
+								<button className="small" onClick={() => setOpen({ is: 'pin', person })}>
+									{text.people.pin}
+								</button>
+							</div>
+						</li>
+					))}
+				</ul>
+				<button onClick={() => setOpen({ is: 'add' })}>{text.people.add}</button>
+			</section>
+			<Devices devices={lead.devices} people={people} change={change} onShare={() => setOpen({ is: 'invite', person: null })} />
+			<SettingsForm settings={lead.settings} onSubmit={(settings) => change('POST /settings', settings)} />
+
+			{open?.is === 'add' && (
+				<Sheet title={text.people.add} onClose={close}>
+					<PersonForm person={{ name: '', face: randomFace(), role: 'member' }} submit={text.people.add} onSubmit={(person) => save('POST /people', person)} />
+				</Sheet>
+			)}
+			{open?.is === 'edit' && (
+				<Sheet title={text.people.editTitle(open.person.name)} onClose={close}>
+					<PersonForm person={open.person} submit={text.save} onSubmit={(person) => save('POST /people/edit', { ...person, person: open.person.id })} />
+					{open.person.id !== you.id && (
+						<button
+							type="button"
+							className="plain"
+							onClick={() => confirm(text.people.confirmRemove(open.person.name)) && void save('POST /people/remove', { person: open.person.id })}
+						>
+							{text.people.remove(open.person.name)}
+						</button>
+					)}
+				</Sheet>
+			)}
+			{open?.is === 'pin' && (
+				<Sheet title={text.pin.title(open.person.name)} onClose={close}>
+					<SetPin person={open.person} isOwnDevice={open.person.id === you.id && !isShared} save={save} />
+				</Sheet>
+			)}
+			{open?.is === 'invite' && (
+				<Sheet title={open.person ? text.invite.title(open.person.name) : text.invite.sharedTitle} onClose={close}>
+					<InviteLink group={group} person={open.person} />
+				</Sheet>
+			)}
+		</>
+	);
+}
+
+/** Sets or removes a PIN. Only a leader can do it for someone else, or on a shared device. */
+export function SetPin({ person, isOwnDevice, save }: { person: Person; isOwnDevice: boolean; save: (route: string, input: object) => Promise<Trouble | undefined> }) {
+	const setPin = (pin: string | null) => (isOwnDevice ? save('POST /pin', { pin }) : save('POST /people/pin', { person: person.id, pin }));
+	return (
+		<>
+			<p>{text.pin.what}</p>
+			<PinForm label={text.pin.new} onPin={setPin} />
+			{person.hasPin && (
+				<button type="button" className="plain" onClick={() => void setPin(null)}>
+					{text.pin.remove}
+				</button>
+			)}
+		</>
+	);
+}
+
+function SettingsForm({ settings, onSubmit }: { settings: Settings; onSubmit: Act<Settings> }) {
+	const [checked, setChecked] = useState(settings.checked);
+	const [reward, setReward] = useState(String(settings.reward));
+	const [trouble, setTrouble] = useState<Trouble>();
+	const isSaved = checked === settings.checked && Number(reward) === settings.reward;
+
+	async function save(event: FormEvent) {
+		event.preventDefault();
+		setTrouble(await onSubmit({ checked, reward: Number(reward) }));
+	}
+
+	return (
+		<section>
+			<h2>{text.settings.title}</h2>
+			<form onSubmit={save}>
+				<TroubleNote trouble={trouble} />
+				<label>
+					{text.settings.reward}
+					<input type="number" inputMode="numeric" min={0} max={100_000} step={1} required value={reward} onChange={(event) => setReward(event.target.value)} />
+				</label>
+				<label className="check">
+					<input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} />
+					<span>{text.settings.checked}</span>
+				</label>
+				<button disabled={isSaved}>{text.save}</button>
+			</form>
+		</section>
+	);
+}
+
+function Devices({ devices, people, change, onShare }: { devices: Device[]; people: Person[]; change: Change; onShare: () => void }) {
+	const [trouble, setTrouble] = useState<Trouble>();
+	const disconnect: Act<Device> = ({ id }) => change('POST /devices/disconnect', { device: id });
+	return (
+		<section>
+			<h2>{text.devices.title}</h2>
+			<TroubleNote trouble={trouble} />
+			<ul className="list">
+				{devices.map((device) => {
+					const owner = people.find(({ id }) => id === device.person)?.name ?? text.devices.everyone;
+					return (
+						<li key={device.id}>
+							<div>
+								<strong>{text.devices.name(owner, device.about)}</strong>
+								<small>{device.isThis ? text.devices.isThis : text.devices.seen(new Date(device.seen))}</small>
+							</div>
+							<button
+								className="small"
+								onClick={async () => {
+									if (confirm(device.isThis ? text.devices.confirmThis : text.devices.confirm(owner, device.about))) setTrouble(await disconnect(device));
+								}}
+							>
+								{text.devices.disconnect}
+							</button>
+						</li>
+					);
+				})}
+			</ul>
+			<button onClick={onShare}>{text.devices.addShared}</button>
+		</section>
+	);
+}
+
+function InviteLink({ group, person }: { group: SavedGroup; person: Person | null }) {
+	const [link, setLink] = useState<string>();
+	const [trouble, setTrouble] = useState<Trouble>();
+	const [isCopied, setIsCopied] = useState(false);
+
+	useEffect(() => {
+		void ask<{ invite: string }>(group, 'POST /invites', { person: person?.id ?? null }).then((answer) => {
+			if ('ok' in answer) setLink(inviteLink({ url: group.url, secret: answer.ok.invite }));
+			else setTrouble(answer.problem);
+		});
+	}, [group, person]);
+
+	if (!link) return <TroubleNote trouble={trouble} />;
+	return (
+		<>
+			<p>{person ? text.invite.what(person.name) : text.invite.sharedWhat}</p>
+			<QrCode value={link} />
+			<button
+				type="button"
+				onClick={async () => {
+					await navigator.clipboard.writeText(link);
+					setIsCopied(true);
+				}}
+			>
+				{isCopied ? text.invite.copied : text.invite.copy}
+			</button>
+			{'share' in navigator && (
+				<button type="button" className="plain" onClick={() => void navigator.share({ url: link }).catch(() => {})}>
+					{text.invite.share}
+				</button>
+			)}
+			<p className="quiet">{text.invite.limits}</p>
+		</>
+	);
+}
+
+function QrCode({ value }: { value: string }) {
+	const { data, size } = encode(value, { border: 3 });
+	const squares = data.flatMap((row, y) => row.flatMap((isDark, x) => (isDark ? `M${x} ${y}h1v1h-1z` : [])));
+	return (
+		<svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={text.invite.code} className="code" shapeRendering="crispEdges">
+			<path d={`M0 0h${size}v${size}H0z`} fill="#fff" />
+			<path d={squares.join('')} fill="#000" />
+		</svg>
+	);
+}

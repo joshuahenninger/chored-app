@@ -56,7 +56,8 @@ export async function startFakeCloudflare() {
 				deploy = async (ahead) => {
 					const options = convertV4MiniflareOptions({
 						modules: true,
-						script: `const now = Date.now; Date.now = () => now() + ${ahead};\n${code}`,
+						// The runtime's own timers go by the real clock, so they have to be set back by as much.
+						script: `const now = Date.now; Date.now = () => now() + ${ahead};\n${code.replaceAll('storage.setAlarm(', `storage.setAlarm(${-ahead} + `)}`,
 						compatibilityDate: metadata.compatibility_date,
 						durableObjects: { GROUP: { className: 'Group', useSQLite: true } },
 						bindings: Object.fromEntries(metadata.bindings.flatMap(({ name, text }) => (text === undefined ? [] : [[name, text]]))),

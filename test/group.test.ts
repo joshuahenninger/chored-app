@@ -24,7 +24,7 @@ test('the leader key makes one leader and then stops working', async () => {
 
 test('one leader key used many times at once makes one leader', async () => {
 	await cloudflare.install(await sha256('again'));
-	const claims = await Promise.all(['A', 'B', 'C', 'D'].map((name) => call('again', 'POST /claim', { name, face: '0000', about: 'x' })));
+	const claims = await Promise.all(['A', 'B', 'C', 'D'].map((name) => call('again', 'POST /claim', { name, face: '0000', about: 'x', timeZone: 'UTC' })));
 	expect(claims.map(({ status }) => status).sort()).toEqual([200, 401, 401, 401]);
 	expect((await lead('GET /group')).people).toHaveLength(2);
 });
@@ -35,8 +35,8 @@ test('setting up again lets a leader back in and leaves everyone connected', asy
 	await cloudflare.install(await sha256('second-key'));
 	const { body } = await call('second-key', 'GET /group');
 	expect(body).toMatchObject({ is: 'setup', leaders: [{ name: 'Dad' }] });
-	expect((await call('second-key', 'POST /claim', { person: sam.id, about: 'x' })).status).toBe(403);
-	const { secret } = (await call('second-key', 'POST /claim', { person: body.leaders[0].id, about: 'New phone' })).body;
+	expect((await call('second-key', 'POST /claim', { person: sam.id, about: 'x', timeZone: 'UTC' })).status).toBe(403);
+	const { secret } = (await call('second-key', 'POST /claim', { person: body.leaders[0].id, about: 'New phone', timeZone: 'UTC' })).body;
 	expect((await call(secret, 'GET /group')).body).toMatchObject({ you: { name: 'Dad' }, people: [{ name: 'Dad' }, { name: 'Sam' }] });
 	expect((await call(phone, 'GET /group')).status).toBe(200);
 	expect((await call(dad, 'GET /group')).status).toBe(200);
@@ -73,7 +73,8 @@ test('only a leader can use what is for leaders', async () => {
 	const task = tasks[0]?.id;
 	const before = await lead('GET /group');
 	const forLeaders: [string, object][] = [
-		['POST /settings', { checked: false, reward: 1 }],
+		['POST /settings', { checked: false, reward: 1, timeZone: 'UTC' }],
+		['POST /templates', { ...tasks[0], schedule: { is: 'month', day: 1, at: '07:00', due: null }, missed: 'add' }],
 		['POST /tasks', { ...tasks[0], title: 'More' }],
 		['POST /tasks/edit', { ...tasks[0], task, reward: 500 }],
 		['POST /tasks/assign', { task, person: sam.id }],

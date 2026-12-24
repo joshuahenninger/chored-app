@@ -104,11 +104,12 @@ test('a claim that runs out of time goes back to the board', async () => {
 
 test('a claim runs out by itself while a phone is watching', async () => {
 	const task = await add({ minutes: 1 });
-	await family.cloudflare.skipAhead(-57_000);
 	await call(samsPhone, 'POST /tasks/claim', { task });
-	await family.cloudflare.skipAhead(0);
+	await family.cloudflare.skipAhead(57_000);
+	// Any change sets the group's timer again, by its new clock.
+	await call(alexsPhone, 'POST /tasks/suggest', { title: 'Nap', note: null });
 	const { views } = await family.watch(alexsPhone);
-	await expect.poll(() => views.map(({ tasks }) => tasks[0].state.is), { timeout: 10_000 }).toEqual(['claimed', 'open']);
+	await expect.poll(() => views.map(({ tasks }) => tasks.find(({ id }: Task) => id === task)?.state.is), { timeout: 10_000 }).toEqual(['claimed', 'open']);
 }, 15_000);
 
 test('a member suggests a task, and a leader sets the reward', async () => {
@@ -128,11 +129,11 @@ test('a claimed task cannot be changed or removed', async () => {
 	expect((await call(family.dad, 'POST /tasks/remove', { task })).status).toBe(409);
 });
 
-test('names bring back their latest reward', async () => {
+test('names bring back how they were last set up', async () => {
 	await add({ reward: 5 });
 	await family.cloudflare.skipAhead(MINUTE);
-	await add({ title: 'dishes', reward: 8 });
-	expect((await family.lead('GET /group')).lead.recent).toEqual([{ title: 'dishes', reward: 8 }]);
+	await add({ title: 'dishes', note: 'Pans too', reward: 8, minutes: 30 });
+	expect((await family.lead('GET /group')).lead.remembered).toEqual([{ title: 'dishes', note: 'Pans too', reward: 8, checked: true, minutes: 30, reserved: null }]);
 });
 
 test('live pages get every change, and a disconnected one is told', async () => {

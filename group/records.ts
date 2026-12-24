@@ -1,5 +1,6 @@
 import type { Device, Person, Role } from '../shared/api.ts';
 import { Refusal } from './refusal.ts';
+import { addColumns } from './tables.ts';
 
 export type PersonRow = {
 	id: string;
@@ -48,8 +49,7 @@ export class Records {
 	constructor(sql: SqlStorage) {
 		this.sql = sql;
 		sql.exec(TABLES);
-		const columns = sql.exec<{ name: string }>("SELECT name FROM pragma_table_info('people')").toArray();
-		if (!columns.some(({ name }) => name === 'removed')) sql.exec('ALTER TABLE people ADD COLUMN removed INTEGER');
+		addColumns(sql, 'people', { removed: 'INTEGER' });
 		sql.exec("INSERT OR IGNORE INTO facts VALUES ('created', ?)", new Date().toISOString());
 	}
 
@@ -125,9 +125,11 @@ export class Records {
 		}));
 	}
 
-	addDevice(secret: string, person: string | null, about: string): void {
+	addDevice(secret: string, person: string | null, about: string): string {
+		const id = crypto.randomUUID();
 		const now = Date.now();
-		this.sql.exec('INSERT INTO devices (id, secret, person, about, added, seen) VALUES (?, ?, ?, ?, ?, ?)', crypto.randomUUID(), secret, person, about, now, now);
+		this.sql.exec('INSERT INTO devices (id, secret, person, about, added, seen) VALUES (?, ?, ?, ?, ?, ?)', id, secret, person, about, now, now);
+		return id;
 	}
 
 	removeDevice(id: string): void {

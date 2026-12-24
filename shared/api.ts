@@ -63,12 +63,52 @@ export interface Settings {
 	reward: number;
 }
 
+export interface GroupSettings extends Settings {
+	/** Decides when a day starts and when repeating tasks show up, such as "America/Denver". */
+	timeZone: string;
+}
+
+/** Times look like "07:00". `at` is when the task shows up, and `due` is later that day. */
+export type Schedule =
+	/** On some days of the week, where Sunday is 0. `every` counts weeks from the one with `from` in it. */
+	| { is: 'week'; days: number[]; every: number; from: string; at: string; due: string | null }
+	/** On a day of the month, or on the last one of a month that is too short. */
+	| { is: 'month'; day: number; at: string; due: string | null };
+
+/** A task as it was last set up, for filling in the next one. */
+export type RememberedTask = Pick<Task, 'title' | 'note' | 'reward' | 'checked' | 'minutes' | 'reserved'>;
+
+/** A task that repeats. */
+export interface Template extends RememberedTask {
+	id: string;
+	schedule: Schedule;
+	/** Whether a new task replaces one that nobody claimed, or adds to it. */
+	missed: 'replace' | 'add';
+	next: string;
+}
+
+/** A task that someone was paid for, or that nobody did in time. */
+export interface HistoryEntry {
+	id: number;
+	/** When it was finished, or taken off the board. */
+	at: string;
+	title: string;
+	isMissed: boolean;
+	/** Who did it. For a missed one, whom it was for, if anyone. */
+	person: string | null;
+	/** The leader who checked it, if someone else did. */
+	approvedBy: string | null;
+	earned: number;
+}
+
 /** What only a leader sees. */
 export interface LeaderView {
 	devices: Device[];
-	settings: Settings;
-	/** The latest reward for each task name, newest first. */
-	recent: { title: string; reward: number }[];
+	settings: GroupSettings;
+	/** How each task name was last set up, newest first. */
+	remembered: RememberedTask[];
+	/** The tasks that repeat, soonest first. */
+	templates: Template[];
 	/** Each person's coins, by their id. */
 	coins: Record<string, number>;
 }
@@ -84,7 +124,7 @@ export interface PersonView {
 }
 
 /** Goes up when the page starts to need something that older group Workers don't do. */
-export const ABILITY = 3;
+export const ABILITY = 4;
 
 /** What a group shows whoever is asking. A later view has a higher `version`. */
 export type GroupView = { ability: number; version: number } & (

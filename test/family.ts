@@ -19,7 +19,7 @@ export async function startFamily() {
 	}
 
 	await cloudflare.install(await sha256('leader-key'));
-	const dad: string = (await call('leader-key', 'POST /claim', { name: 'Dad', face: '0000', about: 'Laptop' })).body.secret;
+	const dad: string = (await call('leader-key', 'POST /claim', { name: 'Dad', face: '0000', about: 'Laptop', timeZone: 'America/Denver' })).body.secret;
 	const lead = async (route: string, input?: object): Promise<Lead> => (await call(dad, route, input)).body;
 	const invite = async (person: string | null): Promise<string> => (await call(dad, 'POST /invites', { person })).body.invite;
 

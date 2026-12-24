@@ -88,6 +88,8 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 			<ExtrasForm extras={lead.extras} onSubmit={(extras) => change('POST /extras', extras)} />
 			<SettingsForm settings={lead.settings} onSubmit={(settings) => change('POST /settings', settings)} />
 
+			<Download group={group} />
+
 			{open?.is === 'template' && (
 				<Sheet title={text.templates.edit} onClose={close}>
 					<p className="quiet">{text.templates.editMeans}</p>
@@ -243,6 +245,36 @@ function SettingsForm({ settings, onSubmit }: { settings: GroupSettings; onSubmi
 				</label>
 				<button disabled={isSaved}>{text.save}</button>
 			</form>
+		</section>
+	);
+}
+
+/** Saves everything the group knows as a file. */
+function Download({ group }: { group: SavedGroup }) {
+	const [trouble, setTrouble] = useState<Trouble>();
+	const [isBusy, setIsBusy] = useState(false);
+
+	async function save() {
+		setIsBusy(true);
+		const answer = await ask<object>(group, 'GET /export');
+		setIsBusy(false);
+		if ('problem' in answer) return setTrouble(answer.problem);
+		setTrouble(undefined);
+		const link = document.createElement('a');
+		link.href = URL.createObjectURL(new Blob([JSON.stringify(answer.ok, null, '\t')], { type: 'application/json' }));
+		link.download = `chored-${new Date().toISOString().slice(0, 10)}.json`;
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+	}
+
+	return (
+		<section>
+			<h2>{text.download.title}</h2>
+			<TroubleNote trouble={trouble} />
+			<p>{text.download.what}</p>
+			<button disabled={isBusy} onClick={() => void save()}>
+				{text.download.save}
+			</button>
 		</section>
 	);
 }

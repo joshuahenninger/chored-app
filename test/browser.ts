@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { chromium, type Page, type Route } from 'playwright-core';
 import { preview } from 'vite';
 import { PAGE, startFakeCloudflare, TOKEN } from './fakeCloudflare.ts';
@@ -8,6 +9,9 @@ const cloudflare = await startFakeCloudflare();
 const site = await preview({ mode: 'test', build: { outDir: 'dist/test' }, preview: { port: Number(new URL(PAGE).port), strictPort: true, host: 'localhost' } });
 const browser = await chromium.launch({ channel: 'chrome' });
 
+/** What the group says it can do, when the test pretends that it is an older one. */
+let pretendAbility: number | undefined;
+const aged = (text: string) => (pretendAbility ? text.replace(/"ability":\d+/, `"ability":${pretendAbility}`) : text);
 let addressExists = false;
 let approve = true;
 let challenge = '';
@@ -20,7 +24,9 @@ async function passTo(send: Send, route: Route) {
 	const request = route.request();
 	const body = request.postData();
 	const answer = await send(new URL(request.url()).pathname, { method: request.method(), headers: await request.allHeaders(), ...(body ? { body } : {}) });
-	await route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: Buffer.from(await answer.arrayBuffer()) });
+	const bytes = Buffer.from(await answer.arrayBuffer());
+	const isJson = answer.headers.get('content-type')?.includes('json');
+	await route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: isJson ? aged(bytes.toString()) : bytes });
 }
 
 async function newDevice(link = PAGE): Promise<Page> {
@@ -46,7 +52,10 @@ async function newDevice(link = PAGE): Promise<Page> {
 		log.push(addressExists ? 'dns yes' : 'dns no');
 		return route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: addressExists ? { Answer: [{ data: '192.0.2.1' }] } : { Status: 3 } });
 	});
-	await context.route('https://installer.test/**', (route) => passTo((path, init) => cloudflare.installer.dispatchFetch(`https://installer.test${path}`, init), route));
+	await context.route('https://installer.test/**', (route) => {
+		pretendAbility = undefined;
+		return passTo((path, init) => cloudflare.installer.dispatchFetch(`https://installer.test${path}`, init), route);
+	});
 	await context.route('https://*.workers.dev/**', (route) => {
 		log.push('group');
 		return passTo(cloudflare.group, route);
@@ -55,7 +64,8 @@ async function newDevice(link = PAGE): Promise<Page> {
 		const { webSocket } = await cloudflare.group('/live', { headers: { upgrade: 'websocket', 'sec-websocket-protocol': route.protocols().join(', ') } });
 		if (!webSocket) return route.close();
 		route.onMessage((message) => webSocket.send(String(message)));
-		webSocket.addEventListener('message', ({ data }) => route.send(String(data)));
+		webSocket.addEventListener('message', ({ data }) => route.send(aged(String(data))));
+		webSocket.addEventListener('close', () => void route.close());
 		webSocket.accept();
 	});
 	const page = await context.newPage();
@@ -322,9 +332,53 @@ try {
 	for (const day of ['Sun', 'Tue', 'Thu', 'Fri', 'Sat']) await laptop.getByRole('checkbox', { name: day }).uncheck({ force: true });
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 	await laptop.getByText('Mon and Wed, 12:00 AM').waitFor();
+	const download = laptop.waitForEvent('download');
+	await press(laptop, 'Download everything');
+	const file = await download;
+	assert.match(file.suggestedFilename(), /^chored-\d{4}-\d\d-\d\d\.json$/);
+	assert.equal(JSON.parse(await readFile(await file.path(), 'utf8')).people[1].name, 'Sam');
+
+	const devicesBefore = await laptop.getByRole('button', { name: 'Disconnect' }).count();
+	pretendAbility = 6;
+	await Promise.all([laptop.reload(), phone.reload()]);
+	await titled(laptop, 'An update is ready');
+	await titled(phone, 'Hi, Sam');
+	assert.equal(await phone.getByText('An update is ready').count(), 0, 'members keep going, and only leaders hear about it');
+	approve = false;
+	await press(laptop, 'Update the group');
+	await laptop.getByRole('link', { name: 'Answer' }).click();
+	await titled(laptop, 'An update is ready');
+	approve = true;
+	await press(laptop, 'Update the group');
+	await laptop.getByRole('link', { name: 'Answer' }).click();
+	await titled(laptop, 'Hi, Dad');
+	assert.equal(await laptop.getByText('An update is ready').count(), 0);
+	await press(laptop, 'Group');
+	assert.equal(await laptop.getByRole('button', { name: 'Disconnect' }).count(), devicesBefore, 'an update keeps the same device');
+
+	await phone.evaluate(() => Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' }));
+	await phone.getByRole('button', { name: 'Put Chored on your home screen' }).click();
+	await press(phone, 'Copy my link');
+	await phone.getByRole('button', { name: 'Copied' }).waitFor();
+	const ownLink = await phone.evaluate(() => navigator.clipboard.readText());
+	await shot(phone, 'homescreen');
+	await press(phone, 'Close');
+	const icon = await newDevice();
+	await icon.getByLabel('Paste your invite link').fill('nonsense');
+	await press(icon, 'Join');
+	await says(icon, "isn't an invite link");
+	await icon.getByLabel('Paste your invite link').fill(ownLink);
+	await press(icon, 'Join');
+	await press(icon, "Yes, I'm Sam");
+	await titled(icon, 'Hi, Sam');
+	await icon.getByRole('link', { name: 'Privacy' }).click();
+	await titled(icon, 'Who has your data');
+	await shot(icon, 'privacy');
+	await icon.getByRole('link', { name: 'Back to Chored' }).click();
+	await titled(icon, 'Hi, Sam');
+
 	laptop.once('dialog', (dialog) => dialog.accept());
-	await laptop.getByRole('listitem').filter({ hasText: 'Sam: ' }).getByRole('button', { name: 'Disconnect' }).click();
-	await laptop.getByText('Sam: ').waitFor({ state: 'detached' });
+	await laptop.getByRole('listitem').filter({ hasText: 'Sam: ' }).first().getByRole('button', { name: 'Disconnect' }).click();
 	await titled(phone, "This device isn't connected");
 
 	const newPhone = await newDevice();

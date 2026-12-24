@@ -10,7 +10,7 @@ Each group owns its data. It lives in the group leader's own free Cloudflare acc
 
 | Decision | Choice |
 |---|---|
-| App | A static page on GitHub Pages, at its own domain |
+| App | A static page on GitHub Pages, at chored.app |
 | Group data and rules | A Worker with its own storage, in the group leader's Cloudflare account |
 | Leader setup | Sign in to Cloudflare and approve once. Chored installs the Worker |
 | Members | Join from an invite link, with no account |
@@ -21,7 +21,7 @@ Each group owns its data. It lives in the group leader's own free Cloudflare acc
 | Missed tasks | A new scheduled task replaces the old one if nobody claimed it. A template can let them add up instead |
 | Store | Buying is instant and gives the member a reward ticket to use later. A leader hands over the reward or refunds it |
 | Fun | A celebration when coins land, a currency each group names, bonus tasks, a group goal, streaks, and a leaderboard |
-| Leaving | **Download everything** saves the group's data as JSON |
+| Leaving | **Download everything** saves the group's data as one JSON file |
 
 ## The board
 
@@ -133,10 +133,16 @@ Version 1 has all of these. A leader can turn each extra off.
 
 The leader key works once. The leader uses it to say who they are, and their device gets its own secret.
 
-Setting up again on the same account updates the Worker, keeps the data, and makes a new leader key. This is how a leader who lost a device gets back in. Every other device stays connected, so the leader should disconnect the lost one.
+Setting up again on the same account keeps the data and makes a new leader key. This is how a leader who lost a device gets back in. Every other device stays connected, so the leader should disconnect the lost one.
 
 - The permission covers every Worker in the account while it lasts. Someone who already uses Cloudflare should make a separate account for Chored.
 - Cloudflare requires a verified domain before anyone outside our own account can approve the app.
+
+## Home screen
+
+- Anyone on their own device can put Chored on its home screen. Where the browser can install it, one button does that. Elsewhere, the page shows the steps.
+- An iPhone keeps a home screen app's storage apart from Safari's, so the app starts out not knowing the group. The person copies a link of their own first, and pastes it in the app. That link works once, and only makes another device for the same person.
+- The first screen also takes a pasted invite, for anyone whose link opened in the wrong browser.
 
 ## Data
 
@@ -187,11 +193,22 @@ interface Ticket { id: string; person: string; item: string; title: string; icon
 - An invite works once and expires after a day. The app then gives the device its own secret, which a leader can cancel.
 - The group's Worker checks the person and their role on every request. Hiding a button is never the only protection.
 - The page contacts only its own address, the installer, Cloudflare, and the group's Worker. It has no analytics or ads.
-- The leader who owns the Cloudflare account can read and change everything in it.
+- The leader who owns the Cloudflare account can read and change everything in it. PINs are hashed, but there are only 10,000 of them, so that leader could work one out.
+- A privacy page says all of this in plain words. It opens without a group.
 
 ## Updates
 
-The page changes when we publish it, but a group's Worker changes only when its leader sets up again. When the page needs something that the group's Worker can't do, it asks for an update instead of opening.
+The page changes when we publish it, but a group's Worker changes only when its leader approves an update.
+
+- When an update is ready, leaders see a notice, and everyone can keep using the group.
+- Only when the page needs something that the group's Worker can't do does it ask for the update instead of opening.
+- An update takes one approval in Cloudflare. It keeps the data, and the leader's device stays connected as the same person.
+- If the leader approves with a different Cloudflare account, the page says so.
+- A page that was open during an update reloads itself once, to match.
+
+## Download everything
+
+A leader can save the whole group as one JSON file, from the **Group** tab. It has the settings, people, devices, tasks, repeating tasks, coins, store, tickets, goals, history, and photos. It leaves out PINs, device secrets, and invites. Chored can't load the file back in yet.
 
 ## Limits
 
@@ -225,6 +242,7 @@ A page that opens a new address too early makes the router remember for up to 30
 - Trading coins between members
 - More than one group on a device
 - App store apps
+- Loading a downloaded file into a new group
 - Languages other than English. All text goes in one file, so that others can be added.
 
 ## Build order
@@ -248,6 +266,6 @@ Each step ends with something to check before the next one starts.
 
 ## Open questions
 
-- The domain name
+- Whether the home screen steps work on a real iPhone and a real Android phone
 - Whether adding a photo works from a real phone. It didn't in one app's built-in browser, and a phone can't open the test site directly.
 - Whether the approval screen reads well enough with one permission and a page of explanation before it

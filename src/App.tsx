@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import type { Person } from '../shared/api.ts';
 import { leaveToApprove } from './cloudflare.ts';
 import { Face, GroupContext } from './Face.tsx';
 import { GroupPage } from './GroupPage.tsx';
 import { savedGroup } from './group.ts';
-import type { Invite } from './invite.ts';
-import { dropInvite, join, type Problem, type Screen, type Show } from './setup.ts';
+import { isInstalled } from './installed.ts';
+import { type Invite, readInvite } from './invite.ts';
+import { dropInvite, join, openInvite, type Problem, type Screen, type Show } from './setup.ts';
 import { en as text } from './text/en.ts';
 
 export function App({ screen, show }: { screen: Screen; show: Show }) {
@@ -15,6 +17,11 @@ export function App({ screen, show }: { screen: Screen; show: Show }) {
 				{screen.is === 'explain' && <p>{text.tagline}</p>}
 			</header>
 			<Body screen={screen} show={show} />
+			{screen.is !== 'privacy' && (
+				<footer>
+					<a href="#privacy">{text.privacy.title}</a>
+				</footer>
+			)}
 		</main>
 	);
 }
@@ -22,7 +29,9 @@ export function App({ screen, show }: { screen: Screen; show: Show }) {
 function Body({ screen, show }: { screen: Screen; show: Show }) {
 	switch (screen.is) {
 		case 'explain':
-			return <Explain problem={screen.problem} />;
+			return <Explain problem={screen.problem} isUpdate={screen.isUpdate ?? false} show={show} />;
+		case 'privacy':
+			return <Privacy />;
 		case 'working':
 			return (
 				<section role="status">
@@ -46,7 +55,7 @@ function Body({ screen, show }: { screen: Screen; show: Show }) {
 				<section>
 					<h2>{text.outdated.title}</h2>
 					<p>{text.outdated.what}</p>
-					<button onClick={() => show({ is: 'explain' })}>{text.outdated.update}</button>
+					<button onClick={() => void leaveToApprove(true)}>{text.outdated.update}</button>
 				</section>
 			);
 		case 'disconnected':
@@ -90,7 +99,74 @@ function Join({ invite, person, show }: { invite: Invite; person: Person | null;
 	);
 }
 
-function Explain({ problem }: { problem: Problem | undefined }) {
+function Privacy() {
+	const { privacy } = text;
+	return (
+		<section>
+			<h2>{privacy.title}</h2>
+			{privacy.parts.map(({ title, says }) => (
+				<div key={title}>
+					<h3>{title}</h3>
+					{says.map((sentence) => (
+						<p key={sentence}>{sentence}</p>
+					))}
+				</div>
+			))}
+			<p>
+				<a href="/">{privacy.back}</a>
+			</p>
+		</section>
+	);
+}
+
+/** Joins with a link that someone pastes, for a home screen icon that can't be opened with one. */
+function PasteInvite({ show }: { show: Show }) {
+	const [link, setLink] = useState('');
+	const [isWrong, setIsWrong] = useState(false);
+	return (
+		<section>
+			<h2>{text.paste.title}</h2>
+			<form
+				onSubmit={(event) => {
+					event.preventDefault();
+					const invite = readInvite(link);
+					if (invite) void openInvite(invite, show);
+					else setIsWrong(true);
+				}}
+			>
+				{isWrong && (
+					<p role="alert" className="problem">
+						{text.paste.wrong}
+					</p>
+				)}
+				<label>
+					{text.paste.link}
+					<input value={link} onChange={(event) => setLink(event.target.value)} required autoComplete="off" autoCapitalize="off" spellCheck={false} />
+				</label>
+				<button>{text.paste.join}</button>
+			</form>
+		</section>
+	);
+}
+
+function Explain({ problem, isUpdate, show }: { problem: Problem | undefined; isUpdate: boolean; show: Show }) {
+	const { explain } = text;
+	const paste = <PasteInvite show={show} />;
+	return (
+		<>
+			{isInstalled() && paste}
+			<SetUp problem={problem} isUpdate={isUpdate} />
+			{!isInstalled() && paste}
+			{savedGroup() && (
+				<button className="plain" onClick={() => location.assign('/')}>
+					{explain.back}
+				</button>
+			)}
+		</>
+	);
+}
+
+function SetUp({ problem, isUpdate }: { problem: Problem | undefined; isUpdate: boolean }) {
 	const { explain } = text;
 	return (
 		<section>
@@ -110,7 +186,7 @@ function Explain({ problem }: { problem: Problem | undefined }) {
 				))}
 			</ol>
 			<p>{explain.cancel}</p>
-			<button onClick={() => void leaveToApprove()}>{explain.start}</button>
+			<button onClick={() => void leaveToApprove(isUpdate)}>{explain.start}</button>
 			<p className="quiet">{explain.already}</p>
 			<p className="quiet">{explain.again}</p>
 		</section>

@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { GroupView, Person, PersonView } from '../shared/api.ts';
+import { ABILITY, type GroupView, type Person, type PersonView } from '../shared/api.ts';
 import { Board } from './Board.tsx';
+import { leaveToApprove } from './cloudflare.ts';
 import { Coins, CurrencyContext } from './Coins.tsx';
 import { Face, GroupContext } from './Face.tsx';
 import { PersonForm, PinForm, Sheet, TroubleNote } from './forms.tsx';
 import { Celebration, GoalCard, Leaderboard, SoundSwitch } from './Fun.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
 import { HistoryPage } from './HistoryPage.tsx';
+import { HomeScreen } from './HomeScreen.tsx';
 import { aboutThisDevice } from './invite.ts';
 import { follow } from './live.ts';
 import { ManagePage, SetPin } from './ManagePage.tsx';
 import { StorePage } from './StorePage.tsx';
-import { connect, lose, type Show } from './setup.ts';
+import { connect, lose, refreshFor, type Show } from './setup.ts';
 import { en as text } from './text/en.ts';
 
 /** How long a shared device waits, with nobody touching it, before it goes back to the faces. */
@@ -23,7 +25,9 @@ export type Change = (route: string, input?: object) => Promise<Trouble | undefi
 export function GroupPage({ group, view: first, show }: { group: SavedGroup; view: GroupView; show: Show }) {
 	const [view, setView] = useState(first);
 	// A change and the live connection can answer out of order, so an older view never replaces a newer one.
-	const showLatest = useCallback((next: GroupView) => setView((now) => (next.version >= now.version ? next : now)), []);
+	const showLatest = useCallback((next: GroupView) => {
+		if (!refreshFor(next.ability)) setView((now) => (next.version >= now.version ? next : now));
+	}, []);
 
 	const change = useCallback<Change>(
 		async (route, input) => {
@@ -53,7 +57,7 @@ export function GroupPage({ group, view: first, show }: { group: SavedGroup; vie
 		<GroupContext value={group}>
 			{view.is === 'setup' && <Claim group={group} leaders={view.leaders} show={show} />}
 			{view.is === 'faces' && <Faces people={view.people} change={change} />}
-			{view.is === 'person' && <Home view={view} version={view.version} group={group} change={change} />}
+			{view.is === 'person' && <Home view={view} version={view.version} canUpdate={view.ability < ABILITY} group={group} change={change} />}
 		</GroupContext>
 	);
 }
@@ -130,7 +134,7 @@ function Faces({ people, change }: { people: Person[]; change: Change }) {
 	);
 }
 
-function Home({ view, version, group, change }: { view: PersonView; version: number; group: SavedGroup; change: Change }) {
+function Home({ view, version, canUpdate, group, change }: { view: PersonView; version: number; canUpdate: boolean; group: SavedGroup; change: Change }) {
 	const { you, isShared, tasks, coins, fun, lead } = view;
 	const [tab, setTab] = useState<'board' | 'store' | 'history' | 'group'>('board');
 	const [isSettingPin, setIsSettingPin] = useState(false);
@@ -174,6 +178,14 @@ function Home({ view, version, group, change }: { view: PersonView; version: num
 				)}
 			</section>
 
+			{lead && canUpdate && (
+				<section>
+					<h2>{text.update.title}</h2>
+					<p>{text.update.what}</p>
+					<button onClick={() => void leaveToApprove(true)}>{text.outdated.update}</button>
+				</section>
+			)}
+
 			<nav>
 				{(['board', 'store', 'history', 'group'] as const).map(
 					(name) =>
@@ -196,6 +208,7 @@ function Home({ view, version, group, change }: { view: PersonView; version: num
 				</>
 			)}
 			{fun.celebrates && <SoundSwitch />}
+			{!isShared && <HomeScreen group={group} />}
 
 			{isSettingPin && (
 				<Sheet title={text.pin.title(you.name)} onClose={() => setIsSettingPin(false)}>

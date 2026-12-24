@@ -4,11 +4,17 @@ import { cancelToken, getToken, takeReturn } from './cloudflare.ts';
 import { ask, forgetGroup, type SavedGroup, savedGroup, saveGroup, waitForGroup } from './group.ts';
 import { aboutThisDevice, type Invite, readInvite } from './invite.ts';
 
-export type Problem = InstallProblem | { is: 'declined' } | { is: 'notOurs' } | { is: 'signIn'; message: string } | { is: 'installer' };
+/** The oldest group that this page still works with. Leaders of one between this and `ABILITY` are offered an update. */
+const NEEDED = 6;
+const PATIENCE = 60_000;
+const REFRESHED = 'chored.refreshed';
+
+export type Problem = InstallProblem | { is: 'otherAccount' } | { is: 'declined' } | { is: 'notOurs' } | { is: 'signIn'; message: string } | { is: 'installer' };
 
 export type Screen =
-	| { is: 'explain'; problem?: Problem }
-	| { is: 'working'; on: 'signIn' | 'install' | 'address' | 'open' }
+	| { is: 'explain'; problem?: Problem; isUpdate?: boolean }
+	| { is: 'privacy' }
+	| { is: 'working'; on: 'signIn' | 'install' | 'address' | 'open' | 'update' }
 	| { is: 'unreachable' }
 	/** The group's Worker is too old for this page. */
 	| { is: 'outdated' }
@@ -24,30 +30,58 @@ export type Show = (screen: Screen) => void;
 /** Works out what this page load is for and carries it through, showing each screen on the way. */
 export async function start(show: Show): Promise<void> {
 	const back = takeReturn();
-	const invite = readInvite();
+	const invite = readInvite(location.hash);
 	const group = savedGroup();
-	if (back?.is === 'approved') return setUp(back.code, back.verifier, show);
+	if (location.hash === '#privacy') return show({ is: 'privacy' });
+	if (back?.is === 'approved') return setUp(back.code, back.verifier, back.isUpdate, show);
+	if (back?.is === 'declined' && back.isUpdate && group) return open(group, show);
 	if (invite) return openInvite(invite, show);
 	if (group) return open(group, show);
 	if (!back) return show({ is: 'explain' });
-	show({ is: 'explain', problem: back.is === 'failed' ? { is: 'signIn', message: back.message } : back });
+	show({ is: 'explain', isUpdate: back.isUpdate, problem: back.is === 'failed' ? { is: 'signIn', message: back.message } : { is: back.is } });
 }
 
-async function setUp(code: string, verifier: string, show: Show): Promise<void> {
+async function setUp(code: string, verifier: string, isUpdate: boolean, show: Show): Promise<void> {
 	show({ is: 'working', on: 'signIn' });
 	const grant = await getToken(code, verifier).catch((error: Error) => ({ message: error.message }));
-	if ('message' in grant) return show({ is: 'explain', problem: { is: 'signIn', message: grant.message } });
+	if ('message' in grant) return show({ is: 'explain', isUpdate, problem: { is: 'signIn', message: grant.message } });
 
 	show({ is: 'working', on: 'install' });
 	const leaderKey = newSecret();
 	const answer = await install(grant.token, leaderKey);
 	// The permission also ends by itself, so a failed cancel doesn't undo a good install.
 	await cancelToken(grant.token).catch(() => {});
-	if ('problem' in answer) return show({ is: 'explain', problem: answer.problem });
+	if ('problem' in answer) return show({ is: 'explain', isUpdate, problem: answer.problem });
+
+	const before = savedGroup();
+	if (isUpdate && before) {
+		if (before.url !== answer.url) return show({ is: 'explain', isUpdate, problem: { is: 'otherAccount' } });
+		show({ is: 'working', on: 'update' });
+		if (await waitForUpdate(before)) return open(before, show);
+	}
 
 	const group = { url: answer.url, secret: leaderKey, reached: false };
 	saveGroup(group);
 	return open(group, show);
+}
+
+/** Waits until the new code answers, and says whether the group still knows this device. */
+async function waitForUpdate(group: SavedGroup): Promise<boolean> {
+	const deadline = Date.now() + PATIENCE;
+	for (;;) {
+		const answer = await ask(group, 'GET /group');
+		if ('problem' in answer && answer.problem.is === 'key') return false;
+		if (('ok' in answer && answer.ok.ability >= ABILITY) || Date.now() > deadline) return true;
+		await new Promise((resolve) => setTimeout(resolve, 1000));
+	}
+}
+
+/** Loads the page again when the group is newer than it, such as on a tablet that is never closed. It tries once for each version. */
+export function refreshFor(ability: number): boolean {
+	if (!(ability > ABILITY) || sessionStorage.getItem(REFRESHED) === String(ability)) return false;
+	sessionStorage.setItem(REFRESHED, String(ability));
+	location.reload();
+	return true;
 }
 
 async function install(token: string, leaderKey: string): Promise<{ url: string } | { problem: Problem }> {
@@ -64,7 +98,7 @@ async function install(token: string, leaderKey: string): Promise<{ url: string 
 	}
 }
 
-async function openInvite(invite: Invite, show: Show): Promise<void> {
+export async function openInvite(invite: Invite, show: Show): Promise<void> {
 	show({ is: 'working', on: 'open' });
 	const answer = await ask<InviteView>(invite, 'GET /invite');
 	if ('ok' in answer) return show({ is: 'join', invite, person: answer.ok.person });
@@ -98,7 +132,8 @@ async function open(group: SavedGroup, show: Show): Promise<void> {
 	const answer = await (group.reached ? ask(group, 'GET /group') : waitForGroup(group));
 	if ('problem' in answer) return answer.problem.is === 'key' ? lose(show) : show({ is: 'unreachable' });
 	saveGroup({ ...group, reached: true });
-	if (!(answer.ok.ability >= ABILITY)) return show({ is: 'outdated' });
+	if (refreshFor(answer.ok.ability)) return;
+	if (!(answer.ok.ability >= NEEDED)) return show({ is: 'outdated' });
 	show({ is: 'group', group, view: answer.ok });
 }
 

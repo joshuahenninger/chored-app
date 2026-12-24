@@ -9,9 +9,9 @@ export function inviteLink({ url, secret }: Invite): string {
 	return `${location.origin}/#join=${subdomain}.${secret}`;
 }
 
-/** Reads the invite in this page's address, if there is one. */
-export function readInvite(): Invite | undefined {
-	const [, subdomain, secret] = /^#join=([a-z0-9-]{1,63})\.([\w-]{43})$/.exec(location.hash) ?? [];
+/** Reads the invite in a link, if there is one. */
+export function readInvite(link: string): Invite | undefined {
+	const [, subdomain, secret] = /#join=([a-z0-9-]{1,63})\.([\w-]{43})$/.exec(link.trim()) ?? [];
 	return subdomain && secret ? { url: `https://chored-group.${subdomain}.workers.dev`, secret } : undefined;
 }
 

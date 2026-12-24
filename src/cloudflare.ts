@@ -8,12 +8,12 @@ const SIGN_IN = 'chored.signIn';
 
 const redirectUri = () => `${location.origin}/`;
 
-/** Leaves for Cloudflare's approval screen, which comes back to this page. */
-export async function leaveToApprove(): Promise<void> {
+/** Leaves for Cloudflare's approval screen, which comes back to this page. An update keeps this device connected as it is. */
+export async function leaveToApprove(isUpdate: boolean): Promise<void> {
 	const verifier = newSecret();
 	const state = newSecret();
 	const challenge = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
-	sessionStorage.setItem(SIGN_IN, JSON.stringify({ verifier, state }));
+	sessionStorage.setItem(SIGN_IN, JSON.stringify({ verifier, state, isUpdate }));
 	const query = new URLSearchParams({
 		response_type: 'code',
 		client_id: CLIENT_ID,
@@ -26,7 +26,7 @@ export async function leaveToApprove(): Promise<void> {
 	location.assign(`${OAUTH}/auth?${query}`);
 }
 
-export type Return = { is: 'approved'; code: string; verifier: string } | { is: 'declined' } | { is: 'failed'; message: string } | { is: 'notOurs' };
+export type Return = { isUpdate: boolean } & ({ is: 'approved'; code: string; verifier: string } | { is: 'declined' } | { is: 'failed'; message: string } | { is: 'notOurs' });
 
 /** Reads what Cloudflare sent back, if this page load is a return from it. It can be read once. */
 export function takeReturn(): Return | undefined {
@@ -35,14 +35,14 @@ export function takeReturn(): Return | undefined {
 	const error = params.get('error');
 	if (!code && !error) return undefined;
 
-	const { verifier, state }: { verifier?: string; state?: string } = JSON.parse(sessionStorage.getItem(SIGN_IN) ?? '{}');
+	const { verifier, state, isUpdate = false }: { verifier?: string; state?: string; isUpdate?: boolean } = JSON.parse(sessionStorage.getItem(SIGN_IN) ?? '{}');
 	sessionStorage.removeItem(SIGN_IN);
 	history.replaceState(null, '', '/');
 
-	if (!verifier || !state || params.get('state') !== state) return { is: 'notOurs' };
-	if (error === 'access_denied') return { is: 'declined' };
-	if (!code) return { is: 'failed', message: params.get('error_description') ?? error ?? '' };
-	return { is: 'approved', code, verifier };
+	if (!verifier || !state || params.get('state') !== state) return { is: 'notOurs', isUpdate };
+	if (error === 'access_denied') return { is: 'declined', isUpdate };
+	if (!code) return { is: 'failed', message: params.get('error_description') ?? error ?? '', isUpdate };
+	return { is: 'approved', code, verifier, isUpdate };
 }
 
 /** Trades an approval for an access token. */

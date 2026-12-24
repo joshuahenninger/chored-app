@@ -46,6 +46,84 @@ export const en = {
 		start: 'Continue to Cloudflare',
 		already: 'If you already use Cloudflare for something else, create a separate account for Chored. The permission covers every Worker in the account.',
 		again: 'If you set up a group before, use the same Cloudflare account to get back to it. Nothing in it is lost.',
+		back: 'Back to your group',
+	},
+
+	paste: {
+		title: 'Were you invited?',
+		link: 'Paste your invite link',
+		join: 'Join',
+		wrong: "That isn't an invite link. Copy all of it, and paste it again.",
+	},
+
+	update: {
+		title: 'An update is ready',
+		what: 'Cloudflare will ask you to authorize Chored again. Use the same account. It takes a few seconds, and nothing is lost.',
+	},
+
+	homeScreen: {
+		title: '📲 Put Chored on your home screen',
+		menu: "Open your browser's menu and choose Install or Add to Home screen.",
+		apple: [
+			'Copy your link with the button below.',
+			'Select Share, and then Add to Home Screen.',
+			'Open Chored from your home screen, and paste the link there.',
+		],
+		copy: 'Copy my link',
+		appleWhy: "The link is only for you, and works once. Your phone keeps the home screen apart from the browser, so Chored has to connect again there.",
+	},
+
+	download: {
+		title: 'Your data',
+		what: 'Saves everything in the group as one file: people, tasks, coins, history, and photos. It has no PINs, invites, or device keys in it.',
+		save: 'Download everything',
+	},
+
+	privacy: {
+		title: 'Privacy',
+		back: 'Back to Chored',
+		parts: [
+			{
+				title: 'Who has your data',
+				says: [
+					"Your group's data is in the Cloudflare account of the leader who set it up. The people who make Chored don't have it and can't see it.",
+					'That leader can read and change everything in the group. Cloudflare stores it for them, under its own privacy policy.',
+				],
+			},
+			{
+				title: 'What a group keeps',
+				says: [
+					'The names and pictures that leaders enter, and the tasks, coins, store, and history of what people did and when.',
+					'What kind of device each person uses, such as "iPad", and about when it was last used.',
+					'PINs and device keys, stored scrambled. The leader who owns the account could still work out a 4-digit PIN, so pick one you use nowhere else.',
+					'Chored never asks members for an email address, a birthday, or a last name. A nickname and an emoji are enough.',
+				],
+			},
+			{
+				title: 'Photos',
+				says: [
+					'Photos are optional, and only leaders can add them. Chored crops them to a small square, which also removes where they were taken.',
+					"Each photo has a long, random address that only your group's screens show. Anyone who has that address can open the photo.",
+				],
+			},
+			{
+				title: 'What this site does',
+				says: [
+					'It has no ads, no analytics, and no cookies. It keeps the key to your group on your device, with the last amount of coins it showed you and whether its sound is off.',
+					"GitHub hosts this page, and sees your device's internet address like any website does.",
+					"When a leader sets up or updates a group, the approval passes through Chored's installer on its way to Cloudflare. The installer doesn't store or log it, and the page cancels it right after.",
+					"Setting up a group also asks Cloudflare's public DNS whether the group's address is ready.",
+				],
+			},
+			{
+				title: 'Taking it out or deleting it',
+				says: [
+					'A leader can download everything from the Group tab.',
+					"Removing a person disconnects their devices and deletes their photo. Their name stays in the group's history.",
+					'To delete the whole group, the leader who set it up deletes the Worker called chored-group in their Cloudflare account. That can\'t be undone.',
+				],
+			},
+		],
 	},
 
 	working: {
@@ -53,6 +131,7 @@ export const en = {
 		install: 'Installing your group…',
 		address: "Waiting for your group's address to work. This can take a few minutes…",
 		open: 'Opening your group…',
+		update: 'Updating your group…',
 	},
 
 	problem: {
@@ -64,6 +143,8 @@ export const en = {
 			`Cloudflare didn't allow the install. It said: "${message}" If your account is new, check for an email from Cloudflare that asks you to verify your address, and then try again.`,
 		signIn: (message: string) => `Cloudflare couldn't finish the sign-in. It said: "${message}"`,
 		declined: "You didn't authorize Chored, so nothing was installed. You can try again any time.",
+		otherAccount:
+			"That's a different Cloudflare account from the one your group is in, so your group didn't change. Chored installed a new, empty group there, which you can delete. Try again with your group's account.",
 		notOurs: "That sign-in didn't start in this window. Try again from here.",
 		installer: "Chored's installer didn't answer. Check your connection and try again.",
 	},

@@ -605,3 +605,12 @@ progress {
 		animation: none;
 	}
 }
+
+footer {
+	margin-top: 1.5rem;
+	text-align: center;
+}
+
+a {
+	color: var(--accent);
+}

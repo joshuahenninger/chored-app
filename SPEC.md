@@ -1,0 +1,205 @@
+# Chored spec, version 1
+
+Approved December 24, 2026.
+
+Chored is a web app that makes doing tasks fun. People in a group claim tasks from a shared board and earn a made-up currency, and they spend it in a store that their leaders stock. It starts as a family chores app and should also suit games and work.
+
+Each group owns its data. It lives in the group leader's own free Cloudflare account, and the people who make Chored can't see it.
+
+## Decisions so far
+
+| Decision | Choice |
+|---|---|
+| App | A static page on GitHub Pages, at its own domain |
+| Group data and rules | A Worker with its own storage, in the group leader's Cloudflare account |
+| Leader setup | Sign in to Cloudflare and approve once. Chored installs the Worker |
+| Members | Join from an invite link, with no account |
+| Devices | Personal devices, plus shared ones where people tap their face to switch |
+| Leaders | A group can have more than one |
+| Who enforces the rules | The group's Worker. Only leaders can approve tasks, grant coins, or change the store |
+| Getting paid | Each task or template chooses whether a leader checks it first. Checking is the default |
+| Missed tasks | A new scheduled task replaces the old one if nobody claimed it. A template can let them add up instead |
+| Store | Buying is instant and gives the member a reward ticket to use later. A leader hands over the reward or refunds it |
+| Fun | A celebration when coins land, a currency each group names, bonus tasks, a group goal, streaks, and a leaderboard |
+| Leaving | **Download everything** saves the group's data as JSON |
+
+## The board
+
+The board is the home screen. Everyone in the group sees the same one, and it updates live.
+
+- **Up for grabs** lists unclaimed tasks, with golden ones first. Each shows its name, its reward, and when it's due.
+- **Mine** lists what this person claimed.
+- **Being done** shows who is working on what.
+- The person's coins and streak are at the top, and the group goal is under them.
+
+A leader also sees **Needs you**, with tasks to check and tickets to hand over.
+
+## Creating a task
+
+1. A leader selects **+**, and types a name. Templates that match show as they type, and choosing one fills in the rest.
+2. They set the reward. It starts at the last reward used for that name, or the group's usual one.
+3. They select **Add**.
+
+**More options** has a note, a due time, a time limit, who it's for, whether a leader checks it, and **Repeat**. Turning on **Repeat** or selecting **Save as template** makes a template, so there is no separate template form to learn.
+
+Members can suggest a task. A leader sets the reward and adds it.
+
+## Getting paid
+
+1. A member claims a task and selects **Done**.
+2. If a leader checks it, the coins show as "on the way" and the task joins the leaders' list.
+3. A leader approves it with a tap, or sends it back with a note. The coins arrive on approval.
+4. If nobody checks it, the coins arrive at once.
+
+The group's default is in settings. A task or template can change it under **More options**.
+
+## Scheduled tasks
+
+- A template can add its task on a schedule. The group's Worker does this even when nobody has the app open.
+- When the next one is due, an unclaimed old one leaves the board and is recorded as missed. Leaders can see what was missed.
+- A template can let missed tasks add up instead, for things like "Read 20 minutes."
+- A claimed task stays with the person who claimed it.
+- Missing a task never costs coins.
+
+## Store
+
+1. A member buys an item. The coins leave at once, and a reward ticket goes in their pocket.
+2. When they select **Use it**, the ticket joins the leaders' list.
+3. A leader selects **Given**, says "not today" so the ticket goes back in the pocket, or refunds the coins.
+
+Leaders add the items and set the prices. An item can have a limited stock, a limit on how many each person can buy a week, or both.
+
+## Fun
+
+Version 1 has all of these. A leader can turn each extra off.
+
+- **Celebration.** Coins land with an animation and a sound. It respects a device's reduced motion setting, and each device can mute it.
+- **Currency.** Each group picks a name and an icon. A new group starts with Chored coins.
+- **Bonus tasks.** Once a day at most, a random unclaimed task turns golden and pays double. A leader can also make one golden.
+- **Group goal.** A leader names a shared reward and an amount. Every coin anyone earns counts toward it, and nobody's own coins are spent.
+- **Streaks.** A day counts when a person finishes at least one task. It counts for the day they selected **Done**, so a slow check never breaks a streak. One missed day a week is forgiven.
+- **Leaderboard.** Coins earned this week, starting over each week. It ranks earnings and not balances, so spending never lowers anyone's place. It starts off, because the youngest usually loses at home.
+
+## People and devices
+
+- A personal invite signs one person in on one device.
+- A leader can set up a shared device, such as a tablet on the fridge. It shows everyone's faces, and people tap theirs.
+- On a shared device, members can have a 4-digit PIN, and leaders must have one. The group's Worker checks PINs and limits wrong guesses.
+- A leader can reset a PIN and disconnect a device.
+
+## Claims
+
+- A member can give a claimed task back at any time. It returns to the board, and nothing is lost.
+- A leader can free or reassign a claimed task.
+- A task can have a time limit under **More options**. When it runs out, the task returns to the board. There is no limit unless someone sets one.
+
+## Setup
+
+1. A page in Chored explains what Cloudflare is and what its approval screen will ask for.
+2. The leader signs in to Cloudflare, or creates a free account, and selects **Authorize**. Chored asks only for **Workers Scripts Write**.
+3. An installer that Chored runs puts the Worker in the leader's account. It never stores the leader's permission or sees the leader key, and the page cancels that permission right after the install.
+4. The page waits until public DNS has the group's address before it opens it.
+
+Setting up again on the same account updates the Worker, keeps the data, and makes a new leader key. This is how a leader who lost a device gets back in.
+
+- The permission covers every Worker in the account while it lasts. Someone who already uses Cloudflare should make a separate account for Chored.
+- Cloudflare requires a verified domain before anyone outside our own account can approve the app.
+
+## Data
+
+The group's Worker keeps everything in one SQLite database, and it makes every change one at a time.
+
+```ts
+interface Person { id: string; name: string; face: string; role: 'leader' | 'member'; pin?: string } // the PIN is stored hashed
+interface Device { id: string; secret: string; person?: string } // a shared device has no person, and the secret is stored hashed
+
+interface Template { id: string; title: string; reward: number; checked: boolean; schedule?: Schedule; missed: 'replace' | 'add up' }
+
+interface Task {
+	id: string; // for a scheduled task, its template and due time, so it can't be added twice
+	title: string;
+	reward: number;
+	golden: boolean;
+	checked: boolean;
+	due?: string;
+	state:
+		| { is: 'open' }
+		| { is: 'claimed'; by: string; at: string }
+		| { is: 'done'; by: string; at: string } // waiting for a leader
+		| { is: 'paid'; by: string; at: string }
+		| { is: 'missed'; at: string };
+}
+
+interface CoinEntry { id: string; person: string; amount: number; at: string; why: 'task' | 'purchase' | 'refund' | 'adjustment'; source?: string }
+
+interface Ticket { id: string; person: string; item: string; paid: number; state: 'pocket' | 'asked' | 'given' | 'refunded' }
+```
+
+- A balance is the sum of a person's coin entries. Entries are never changed or deleted. A correction is a new entry.
+- The reward is copied to the task when it is created, so changing a template never changes work in progress.
+- The group has one time zone, which decides when a day starts.
+
+## Privacy and security
+
+- Chored asks for a first name or nickname and a drawn face. It has no photos, emails, or birthdays.
+- An invite works once and expires after a day. The app then gives the device its own secret, which a leader can cancel.
+- The group's Worker checks the person and their role on every request. Hiding a button is never the only protection.
+- The page contacts only its own address, the installer, Cloudflare, and the group's Worker. It has no analytics or ads.
+- The leader who owns the Cloudflare account can read and change everything in it.
+
+## Limits
+
+- Cloudflare's free plan allows 100,000 requests a day for each account. Past that, the group gets errors until midnight UTC, not a bill.
+- An attack on one group's address affects only that group. An attack on the installer stops new setups, and existing groups keep working.
+- Updates reach a group only when its leader approves them, so the page must keep working with older Workers for a while.
+
+## What the install test showed
+
+Run on December 23, 2026, against a new Cloudflare account.
+
+| Check | Result |
+|---|---|
+| First install, after approval | About 6 seconds |
+| Update, with one permission | About 1.5 seconds, and all 22 tasks were kept |
+| Two browsers racing for 20 tasks | One winner each time, and both boards agreed |
+| 20 claims on one task at once | One winner |
+| New task on both boards | 72 ms (median) |
+| Task scheduled a few seconds ahead | Appeared by itself |
+| Adding a task without the leader key | Refused |
+
+A page that opens a new address too early makes the router remember for up to 30 minutes that it doesn't exist. The page now checks Cloudflare's public DNS first. That DNS checks again each time it is asked, so asking early does no harm. The fix still needs a test with an address that has never existed.
+
+## Not in version 1
+
+- Notifications. The Worker makes them possible, and they are the first thing to add next.
+- A guide and commands for AI agents
+- Photos as proof that a task is done
+- Penalties
+- Trading coins between members
+- More than one group on a device
+- App store apps
+- Languages other than English. All text goes in one file, so that others can be added.
+
+## Build order
+
+Each step ends with something to check before the next one starts.
+
+1. **Install.** A brand-new Cloudflare account goes from the live page to an empty group, and the address check works.
+2. **People and devices.** Invites, a shared device, PINs, and canceling a device work, and a member can't do anything only a leader may do.
+3. **Tasks.** Creating, claiming, finishing, checking, and getting paid work on two phones at once.
+4. **Templates and schedules.** Tasks appear on time with no app open, including across a daylight saving change.
+5. **Store.** Buying, using, handing over, and refunding a ticket work, and nobody can spend coins they don't have.
+6. **Fun.** The celebration, bonus tasks, group goal, streaks, and leaderboard work.
+7. **Finishing.** This covers updates to a group's Worker, **Download everything**, the privacy page, and the home screen.
+
+## Version 1 is done when
+
+- A parent who has never heard of Cloudflare sets up a group without help.
+- A child joins from a link and claims a first task in under a minute.
+- A leader adds a repeat task in less than 10 seconds.
+- Two people can never claim the same task, and nobody's balance goes below zero from buying.
+
+## Open questions
+
+- The domain name
+- Whether the approval screen reads well enough with one permission and a page of explanation before it

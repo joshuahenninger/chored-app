@@ -1,0 +1,34 @@
+{
+	"name": "chored",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"license": "MIT",
+	"engines": {
+		"node": ">=22.18"
+	},
+	"scripts": {
+		"dev": "node tools/dev.ts",
+		"build": "npm run check && vite build --outDir dist/page && node tools/workers.ts",
+		"check": "tsc && tsc -p tsconfig.workers.json",
+		"test": "npm run check && vitest run",
+		"test:browser": "vite build --mode test --outDir dist/test --logLevel warn && node test/browser.ts"
+	},
+	"dependencies": {
+		"react": "^19.3.1",
+		"react-dom": "^19.3.1"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "^5.20261217.1",
+		"@types/node": "^26.6.12",
+		"@types/react": "^19.3.4",
+		"@types/react-dom": "^19.3.0",
+		"@vitejs/plugin-react": "^6.4.0",
+		"miniflare": "^5.20261217.1",
+		"playwright-core": "^1.66.1",
+		"rolldown": "^1.6.0",
+		"typescript": "^7.1.2",
+		"vite": "^8.4.6",
+		"vitest": "^5.1.2"
+	}
+}

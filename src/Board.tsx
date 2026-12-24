@@ -216,15 +216,16 @@ function TaskCard({ task, status, reservedFor, children }: { task: Task; status:
 		task.state.is === 'open' && task.minutes && text.board.limit(text.duration(task.minutes)),
 	].filter(Boolean);
 	return (
-		<li>
+		<li className={task.golden ? 'golden' : undefined}>
 			<Icon icon={task.icon} />
 			<div>
 				<strong>{task.title}</strong>
+				{task.golden && <small className="note">{text.board.golden}</small>}
 				{status?.trim() && <small>{status}</small>}
 				{details.length > 0 && <small>{details.join(' · ')}</small>}
 				{task.note && <small className="note">{task.note}</small>}
 			</div>
-			{task.state.is !== 'suggested' && <Coins amount={task.reward} />}
+			{task.state.is !== 'suggested' && <Coins amount={task.golden ? task.reward * 2 : task.reward} />}
 			<div className="actions">{children}</div>
 		</li>
 	);

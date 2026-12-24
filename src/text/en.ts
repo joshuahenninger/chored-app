@@ -12,7 +12,7 @@ export const en = {
 	save: 'Save',
 	add: 'Add',
 	close: 'Close',
-	coins: (amount: number) => (amount === 1 ? '1 coin' : `${amount.toLocaleString('en')} coins`),
+	coins: (amount: number, name: string) => `${amount.toLocaleString('en')} ${amount === 1 ? name.replace(/s$/, '') : name}`,
 	duration: (minutes: number) => {
 		const [amount, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [minutes / 60, 'hour'] : [minutes / 1440, 'day'];
 		return `${amount} ${unit}${amount === 1 ? '' : 's'}`;
@@ -142,6 +142,7 @@ export const en = {
 	home: {
 		hello: (name: string) => `Hi, ${name}`,
 		onTheWay: (amount: number) => `${amount.toLocaleString('en')} more on the way`,
+		streak: (days: number) => `🔥 ${days} days in a row`,
 		board: 'Board',
 		store: 'Store',
 		group: 'Group',
@@ -158,16 +159,16 @@ export const en = {
 		edit: 'Edit',
 		editTitle: (name: string) => `Edit ${name}`,
 		pin: 'PIN',
-		coins: 'Coins',
 		remove: (name: string) => `Remove ${name}`,
 		confirmRemove: (name: string) => `Remove ${name} from the group? Their devices are disconnected, and any tasks they have go back to the board unpaid. Check their finished tasks first.`,
 	},
 
 	adjust: {
-		title: (name: string) => `Coins for ${name}`,
+		button: (currency: string) => currency.charAt(0).toUpperCase() + currency.slice(1),
+		title: (name: string, currency: string) => `${currency.charAt(0).toUpperCase() + currency.slice(1)} for ${name}`,
 		how: 'What to do',
-		give: 'Give coins',
-		take: 'Take coins back',
+		give: 'Give some',
+		take: 'Take some back',
 		amount: 'How many',
 		why: 'Why (optional)',
 	},
@@ -188,7 +189,7 @@ export const en = {
 		noLimit: 'No limit',
 
 		buy: 'Buy',
-		confirm: (title: string, price: number, left: number) => `Buy "${title}" for ${price.toLocaleString('en')}? You'll have ${left.toLocaleString('en')} left.`,
+		confirm: (title: string, price: string, left: number) => `Buy "${title}" for ${price}? You'll have ${left.toLocaleString('en')} left.`,
 		soldOut: 'Sold out',
 		weekDone: 'No more until Sunday',
 		toGo: (amount: number) => `${amount.toLocaleString('en')} more to go`,
@@ -201,6 +202,38 @@ export const en = {
 		decline: 'Not today',
 		wasDeclined: 'Not today. You can ask again later.',
 		wants: (name: string) => `${name} wants to use this`,
+	},
+
+	fun: {
+		got: (coins: string) => `You got ${coins}!`,
+		reached: (goal: string) => `You all did it! ${goal}`,
+		mute: '🔔 Sound is on',
+		unmute: '🔕 Sound is off',
+		goal: 'Group goal',
+		soFar: (earned: number, amount: number) => `${earned.toLocaleString('en')} of ${amount.toLocaleString('en')}, earned together`,
+		done: 'You all did it!',
+		leaderboard: 'Earned this week',
+	},
+
+	goal: {
+		title: 'Group goal',
+		none: 'Pick a reward that everyone earns together.',
+		what: 'Everything anyone earns from tasks counts toward it. Nobody spends their own.',
+		set: 'Set a goal',
+		edit: 'Change the goal',
+		next: 'Set a new goal',
+		remove: 'Remove the goal',
+		name: 'Reward',
+		amount: 'How much to earn together',
+	},
+
+	extras: {
+		title: 'Extras',
+		currency: 'What people earn',
+		celebrates: { title: 'Celebrate', means: 'An animation and a sound when someone gets paid. Each device can turn its sound off.' },
+		hasGolden: { title: 'Golden tasks', means: 'Once a day, a random unclaimed task pays double.' },
+		hasStreaks: { title: 'Streaks', means: 'Counts days in a row with a finished task. One missed day a week is forgiven.' },
+		hasLeaderboard: { title: 'Leaderboard', means: 'Shows everyone who earned the most this week.' },
 	},
 
 	settings: {
@@ -220,7 +253,7 @@ export const en = {
 	history: {
 		title: 'History',
 		nothing: 'Finished tasks and purchases show up here.',
-		adjusted: 'Coins from a leader',
+		adjusted: 'From a leader',
 		older: 'Show older',
 		day: (date: Date) => date.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
 		entry: (is: 'paid' | 'bought' | 'given' | 'refunded' | 'adjusted', name: string, by: string | null, date: Date) => {
@@ -259,6 +292,7 @@ export const en = {
 		comingUp: 'Coming up',
 		showsUp: (date: Date) => `Shows up ${dayAndTime(date)}`,
 
+		golden: '✨ Golden: pays double',
 		claim: 'Claim',
 		edit: 'Edit',
 		done: 'Done',
@@ -298,6 +332,7 @@ export const en = {
 		who: "Who it's for",
 		anyone: 'Anyone',
 		checked: 'A leader checks it before it pays',
+		golden: 'Make it golden, so it pays double',
 		suggest: 'Suggest a task',
 		suggestWhat: 'A leader decides the reward and adds it.',
 	},
@@ -347,7 +382,7 @@ export const en = {
 		needsPin: 'Leaders need a PIN here. Set one on your own device first.',
 		taken: (by: string) => `${by} got that one first.`,
 		changed: 'That just changed. This is how it looks now.',
-		coins: "There aren't enough coins for that.",
+		coins: "There isn't enough for that.",
 		soldOut: 'Someone just got the last one.',
 		weekLimit: "That's all for this week. It starts over on Sunday.",
 		lastLeader: 'A group needs at least one leader. Make someone else a leader first.',

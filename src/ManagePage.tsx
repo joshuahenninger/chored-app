@@ -1,6 +1,7 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { encode } from 'uqr';
 import type { Device, GroupSettings, LeaderView, Person, PersonView, Template } from '../shared/api.ts';
+import { ExtrasForm, GoalForm } from './ExtrasForms.tsx';
 import { Coins } from './Coins.tsx';
 import { Face, Icon, randomFace } from './Face.tsx';
 import { type Act, PersonForm, PinForm, Sheet, TroubleNote } from './forms.tsx';
@@ -10,11 +11,12 @@ import { inviteLink } from './invite.ts';
 import { TaskForm } from './TaskForm.tsx';
 import { en as text } from './text/en.ts';
 
-type Open = { is: 'add' } | { is: 'edit'; person: Person } | { is: 'pin'; person: Person } | { is: 'invite'; person: Person | null } | { is: 'coins'; person: Person } | { is: 'template'; template: Template };
+type Open = { is: 'add' } | { is: 'edit'; person: Person } | { is: 'pin'; person: Person } | { is: 'invite'; person: Person | null } | { is: 'coins'; person: Person } | { is: 'goal' } | { is: 'template'; template: Template };
 
 /** Where leaders look after the people, the devices, and the settings. */
 export function ManagePage({ view, lead, group, change }: { view: PersonView; lead: LeaderView; group: SavedGroup; change: Change }) {
-	const { you, isShared, people } = view;
+	const { you, isShared, people, fun } = view;
+	const { goal } = fun;
 	const [open, setOpen] = useState<Open>();
 	const close = () => setOpen(undefined);
 
@@ -49,7 +51,7 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 									{text.people.pin}
 								</button>
 								<button className="small" onClick={() => setOpen({ is: 'coins', person })}>
-									{text.people.coins}
+									{text.adjust.button(fun.currency.name)}
 								</button>
 							</div>
 						</li>
@@ -77,7 +79,13 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 					</ul>
 				</section>
 			)}
+			<section>
+				<h2>{text.goal.title}</h2>
+				<p className="quiet">{goal ? `${goal.title}. ${goal.isReached ? text.fun.done : text.fun.soFar(goal.earned, goal.amount)}` : text.goal.none}</p>
+				<button onClick={() => setOpen({ is: 'goal' })}>{!goal ? text.goal.set : goal.isReached ? text.goal.next : text.goal.edit}</button>
+			</section>
 			<Devices devices={lead.devices} people={people} change={change} onShare={() => setOpen({ is: 'invite', person: null })} />
+			<ExtrasForm extras={lead.extras} onSubmit={(extras) => change('POST /extras', extras)} />
 			<SettingsForm settings={lead.settings} onSubmit={(settings) => change('POST /settings', settings)} />
 
 			{open?.is === 'template' && (
@@ -119,8 +127,18 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 					<SetPin person={open.person} isOwnDevice={open.person.id === you.id && !isShared} save={save} />
 				</Sheet>
 			)}
+			{open?.is === 'goal' && (
+				<Sheet title={text.goal.title} onClose={close}>
+					<GoalForm goal={goal?.isReached ? null : goal} onSubmit={(input) => save('POST /goal', input)} />
+					{goal && (
+						<button className="plain" onClick={() => void save('POST /goal/remove', {})}>
+							{text.goal.remove}
+						</button>
+					)}
+				</Sheet>
+			)}
 			{open?.is === 'coins' && (
-				<Sheet title={text.adjust.title(open.person.name)} onClose={close}>
+				<Sheet title={text.adjust.title(open.person.name, fun.currency.name)} onClose={close}>
 					<CoinsForm onSubmit={(input) => save('POST /coins', { ...input, person: open.person.id })} />
 				</Sheet>
 			)}

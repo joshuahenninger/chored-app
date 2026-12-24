@@ -214,6 +214,9 @@ try {
 	await shot(laptop, 'board');
 	await shot(phone, 'member');
 	await dishes(laptop).getByRole('button', { name: 'Approve' }).click();
+	await phone.getByRole('status').filter({ hasText: 'You got 8 coins!' }).waitFor();
+	assert.equal(await phone.locator('.party div > span').count(), 8, 'as many coins fall as were earned');
+	await shot(phone, 'party');
 	await phone.getByText('8 coins', { exact: true }).waitFor();
 	await dishes(phone).waitFor({ state: 'detached' });
 
@@ -242,7 +245,7 @@ try {
 	await press(phone, 'Store');
 	const movie = (page: Page) => page.getByRole('listitem').filter({ hasText: 'Pick the movie' });
 	phone.once('dialog', (dialog) => {
-		assert.equal(dialog.message(), 'Buy "Pick the movie" for 6? You\'ll have 2 left.');
+		assert.equal(dialog.message(), 'Buy "Pick the movie" for 6 coins? You\'ll have 2 left.');
 		return dialog.accept();
 	});
 	await movie(phone).getByRole('button', { name: 'Buy' }).click();
@@ -263,8 +266,47 @@ try {
 	await sam.first().getByRole('button', { name: 'Coins' }).click();
 	await laptop.getByLabel('How many', { exact: true }).fill('4');
 	await laptop.getByLabel('Why').fill('Great report card');
-	await laptop.getByRole('dialog').getByRole('button', { name: 'Give coins' }).click();
+	await laptop.getByRole('dialog').getByRole('button', { name: 'Give some' }).click();
 	await phone.getByText('6 coins', { exact: true }).first().waitFor();
+
+	await press(laptop, 'Set a goal');
+	await laptop.getByLabel('Reward', { exact: true }).fill('Pizza night');
+	await laptop.getByLabel('How much to earn together').fill('9');
+	await laptop.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+	await laptop.getByLabel('What people earn').fill('stars');
+	await laptop.locator('section').filter({ has: laptop.getByLabel('What people earn') }).getByRole('button', { name: 'Add a picture' }).click();
+	await laptop.getByLabel('Search, or type any emoji').fill('⭐');
+	await press(laptop, '⭐');
+	await laptop.getByLabel('Leaderboard').check();
+	await laptop.locator('section').filter({ has: laptop.getByLabel('What people earn') }).getByRole('button', { name: 'Save' }).click();
+	await press(laptop, 'Board');
+	await press(laptop, 'Add a task');
+	await laptop.getByLabel('Task', { exact: true }).fill('Walk the dog');
+	await laptop.getByText('More options').click();
+	await laptop.getByLabel('A leader checks it').uncheck();
+	await laptop.getByLabel('Make it golden').check();
+	await press(laptop, 'Add');
+	await press(phone, 'Board');
+	await phone.getByText('0 of 9, earned together').waitFor();
+	const walk = phone.getByRole('listitem').filter({ hasText: 'Walk the dog' });
+	await walk.getByText('pays double').waitFor();
+	await shot(phone, 'golden');
+	await walk.getByRole('button', { name: 'Claim' }).click();
+	await walk.getByRole('button', { name: 'Done' }).click();
+	await phone.getByRole('status').filter({ hasText: 'You all did it! Pizza night' }).waitFor();
+	assert.equal(await phone.locator('.party div > span').count(), 10, 'a golden task drops what it paid, even when it reaches the goal');
+	assert.equal(await laptop.locator('.party div > span').count(), 9, 'and everyone else sees what the goal took');
+	await phone.waitForFunction(() => [...document.querySelectorAll('.party .icon')].some((coin) => coin.getBoundingClientRect().top > 300));
+	await shot(phone, 'falling');
+	await phone.getByText('16 stars', { exact: true }).first().waitFor();
+	await titled(phone, 'Earned this week');
+	await shot(phone, 'goal');
+	await press(phone, '🔔 Sound is on');
+	await phone.reload();
+	await phone.getByText('Sound is off').waitFor();
+	assert.equal(await phone.getByRole('status').filter({ hasText: 'You' }).count(), 0, 'coins that were already celebrated stay quiet');
+	await press(laptop, 'Group');
 
 	await press(phone, 'History');
 	await dishes(phone).getByText('Checked by Dad').waitFor();

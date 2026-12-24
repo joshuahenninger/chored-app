@@ -1,6 +1,6 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useContext, useState } from 'react';
 import type { PersonView, StoreItem } from '../shared/api.ts';
-import { Coins } from './Coins.tsx';
+import { Coins, CurrencyContext } from './Coins.tsx';
 import { Icon } from './Face.tsx';
 import { type Act, Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
@@ -14,6 +14,7 @@ type ItemInput = Omit<StoreItem, 'id' | 'bought'>;
 /** Where people spend coins and keep their tickets, and where leaders stock the shelves. */
 export function StorePage({ view, change }: { view: PersonView; change: Change }) {
 	const { you, coins, store, lead } = view;
+	const currency = useContext(CurrencyContext);
 	const [open, setOpen] = useState<{ item?: StoreItem }>();
 	const [trouble, setTrouble] = useState<Trouble>();
 	const [isBusy, setIsBusy] = useState(false);
@@ -94,7 +95,7 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 									<button
 										className="small go"
 										disabled={isBusy || why !== undefined}
-										onClick={() => confirm(text.store.confirm(title, price, coins - price)) && void act('POST /items/buy', { item: id, price })}
+										onClick={() => confirm(text.store.confirm(title, text.coins(price, currency.name), coins - price)) && void act('POST /items/buy', { item: id, price })}
 									>
 										{text.store.buy}
 									</button>

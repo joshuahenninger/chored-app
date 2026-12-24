@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { GroupView, Person, PersonView } from '../shared/api.ts';
 import { Board } from './Board.tsx';
-import { Coins } from './Coins.tsx';
+import { Coins, CurrencyContext } from './Coins.tsx';
 import { Face, GroupContext } from './Face.tsx';
 import { PersonForm, PinForm, Sheet, TroubleNote } from './forms.tsx';
+import { Celebration, GoalCard, Leaderboard, SoundSwitch } from './Fun.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
 import { HistoryPage } from './HistoryPage.tsx';
 import { aboutThisDevice } from './invite.ts';
@@ -130,7 +131,7 @@ function Faces({ people, change }: { people: Person[]; change: Change }) {
 }
 
 function Home({ view, version, group, change }: { view: PersonView; version: number; group: SavedGroup; change: Change }) {
-	const { you, isShared, tasks, coins, lead } = view;
+	const { you, isShared, tasks, coins, fun, lead } = view;
 	const [tab, setTab] = useState<'board' | 'store' | 'history' | 'group'>('board');
 	const [isSettingPin, setIsSettingPin] = useState(false);
 
@@ -151,10 +152,11 @@ function Home({ view, version, group, change }: { view: PersonView; version: num
 		};
 	}, [isShared, change]);
 
-	const onTheWay = tasks.reduce((sum, { state, reward }) => (state.is === 'done' && state.by === you.id ? sum + reward : sum), 0);
+	const onTheWay = tasks.reduce((sum, { state, reward, golden }) => (state.is === 'done' && state.by === you.id ? sum + reward * (golden ? 2 : 1) : sum), 0);
 
 	return (
-		<>
+		<CurrencyContext value={fun.currency}>
+			{fun.celebrates && <Celebration key={you.id} person={you.id} coins={coins} goal={fun.goal} />}
 			<section className="you">
 				<Face face={you.face} size={72} />
 				<div>
@@ -162,6 +164,7 @@ function Home({ view, version, group, change }: { view: PersonView; version: num
 					<p>
 						<Coins amount={coins} /> {onTheWay > 0 && <small>{text.home.onTheWay(onTheWay)}</small>}
 					</p>
+					{fun.streak !== null && fun.streak > 1 && <p>{text.home.streak(fun.streak)}</p>}
 				</div>
 				{isShared && <button onClick={() => void change('POST /leave')}>{text.home.done}</button>}
 				{!isShared && !lead && (
@@ -185,7 +188,14 @@ function Home({ view, version, group, change }: { view: PersonView; version: num
 			{tab === 'store' && <StorePage view={view} change={change} />}
 			{tab === 'history' && <HistoryPage key={you.id} group={group} version={version} />}
 			{tab === 'group' && lead && <ManagePage view={view} lead={lead} group={group} change={change} />}
-			{(tab === 'board' || (tab === 'group' && !lead)) && <Board view={view} change={change} />}
+			{(tab === 'board' || (tab === 'group' && !lead)) && (
+				<>
+					{fun.goal && <GoalCard goal={fun.goal} />}
+					<Board view={view} change={change} />
+					{fun.leaderboard && <Leaderboard leaderboard={fun.leaderboard} people={view.people} />}
+				</>
+			)}
+			{fun.celebrates && <SoundSwitch />}
 
 			{isSettingPin && (
 				<Sheet title={text.pin.title(you.name)} onClose={() => setIsSettingPin(false)}>
@@ -200,6 +210,6 @@ function Home({ view, version, group, change }: { view: PersonView; version: num
 					/>
 				</Sheet>
 			)}
-		</>
+		</CurrencyContext>
 	);
 }

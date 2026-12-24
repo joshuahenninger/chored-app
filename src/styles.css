@@ -7,6 +7,7 @@
 	--accent: light-dark(#6a35d4, #ffc94d);
 	--on-accent: light-dark(#ffffff, #2c2440);
 	--line: light-dark(#e2dcee, #463d5a);
+	--golden: light-dark(#fff0c2, #4a3b12);
 	--problem: light-dark(#ffe3dc, #4d2430);
 	font: 1.0625rem/1.55 system-ui, sans-serif;
 	color: var(--ink);
@@ -163,6 +164,7 @@ input.pin:not([type='checkbox']) {
 }
 
 .check input {
+	flex: none;
 	width: 1.5rem;
 	height: 1.5rem;
 	margin: 0;
@@ -511,4 +513,95 @@ nav button[aria-current='true'] {
 
 .iconField .picker {
 	flex-basis: 100%;
+}
+
+.coins .icon {
+	width: 1.375rem;
+	height: 1.375rem;
+	font-size: 1.125rem;
+}
+
+.list .golden {
+	margin: 0.5rem -0.75rem;
+	padding-inline: 0.75rem;
+	border-radius: 0.875rem;
+	background: var(--golden);
+}
+
+.goal {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.goal > div {
+	flex: 1;
+	overflow-wrap: anywhere;
+}
+
+.goal h2 {
+	margin: 0;
+	font-size: 1.125rem;
+}
+
+progress {
+	width: 100%;
+	height: 0.875rem;
+	accent-color: var(--accent);
+}
+
+.party {
+	position: fixed;
+	z-index: 1;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.party p:not(:empty) {
+	position: absolute;
+	top: 30%;
+	left: 50%;
+	width: max-content;
+	max-width: 80vw;
+	margin: 0;
+	padding: 0.75rem 1.5rem;
+	border-radius: 2rem;
+	font-size: 1.375rem;
+	font-weight: 700;
+	text-align: center;
+	color: var(--on-accent);
+	background: var(--accent);
+	translate: -50% 0;
+	animation: pop 0.4s ease-out;
+}
+
+.party div > span {
+	position: absolute;
+	top: -3rem;
+	font-size: 1.75rem;
+	animation: fall linear both;
+}
+
+@keyframes fall {
+	to {
+		transform: translateY(calc(100vh + 6rem)) rotate(540deg);
+	}
+}
+
+@keyframes pop {
+	from {
+		scale: 0.4;
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.party div > span {
+		display: none;
+	}
+
+	.party p:not(:empty) {
+		animation: none;
+	}
 }

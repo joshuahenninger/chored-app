@@ -75,10 +75,11 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 	const [minutes, setMinutes] = useState(given?.minutes ?? 0);
 	const [reserved, setReserved] = useState(given?.reserved ?? '');
 	const [checked, setChecked] = useState(given?.checked ?? lead.settings.checked);
+	const [golden, setGolden] = useState(task?.golden ?? false);
 	const [repeat, setRepeat] = useState(() => startRepeat(template));
 	/** Once someone sets anything but the name, choosing a name no longer fills in the rest. */
 	const [isTouched, setIsTouched] = useState(given !== undefined);
-	const [isMoreOpen, setIsMoreOpen] = useState(Boolean(given && (given.note || task?.due || given.minutes || given.reserved)));
+	const [isMoreOpen, setIsMoreOpen] = useState(Boolean(given && (given.note || task?.due || task?.golden || given.minutes || given.reserved)));
 	const [trouble, setTrouble] = useState<Trouble>();
 	const [isBusy, setIsBusy] = useState(false);
 	const names = useId();
@@ -112,7 +113,7 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 		setIsBusy(true);
 		const details = { title: title.trim(), icon, note: note.trim() || null, reward: Number(reward), checked, minutes: minutes || null, reserved: reserved || null };
 		setTrouble(
-			await onSubmit(repeats ? { ...details, schedule: toSchedule(repeat), missed: repeat.missed } : { ...details, due: due ? new Date(due).toISOString() : null }),
+			await onSubmit(repeats ? { ...details, schedule: toSchedule(repeat), missed: repeat.missed } : { ...details, golden, due: due ? new Date(due).toISOString() : null }),
 		);
 		setIsBusy(false);
 	}
@@ -179,6 +180,12 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 					<input type="checkbox" checked={checked} onChange={(event) => touch(setChecked)(event.target.checked)} />
 					<span>{text.task.checked}</span>
 				</label>
+				{!repeats && (
+					<label className="check">
+						<input type="checkbox" checked={golden} onChange={(event) => setGolden(event.target.checked)} />
+						<span>{text.task.golden}</span>
+					</label>
+				)}
 			</details>
 			<button disabled={isBusy || isImpossible}>{submit}</button>
 		</form>

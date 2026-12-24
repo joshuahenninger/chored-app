@@ -100,12 +100,12 @@ Leaders add the items and set the prices. An item can have a limited stock, a li
 
 Version 1 has all of these. A leader can turn each extra off.
 
-- **Celebration.** Coins land with an animation and a sound. It respects a device's reduced motion setting, and each device can mute it.
+- **Celebration.** Coins land with an animation and a sound, also for coins that arrived while the page was closed. As many coins fall as the person earned, up to 150. When the group reaches its goal, everyone else sees as many as the goal took. It respects a device's reduced motion setting, and each device can mute it.
 - **Currency.** Each group picks a name and an icon. A new group starts with Chored coins.
-- **Bonus tasks.** Once a day at most, a random unclaimed task turns golden and pays double. A leader can also make one golden.
-- **Group goal.** A leader names a shared reward and an amount. Every coin anyone earns counts toward it, and nobody's own coins are spent.
-- **Streaks.** A day counts when a person finishes at least one task. It counts for the day they selected **Done**, so a slow check never breaks a streak. One missed day a week is forgiven.
-- **Leaderboard.** Coins earned this week, starting over each week. It ranks earnings and not balances, so spending never lowers anyone's place. It starts off, because the youngest usually loses at home.
+- **Bonus tasks.** Once a day at most, a random unclaimed task turns golden and pays double, at a random time between 9:00 and 17:00. A leader can also make one golden. It stays golden until it is paid.
+- **Group goal.** A leader names a shared reward and an amount. Every coin anyone earns from a task counts toward it from the moment it is set, and nobody's own coins are spent. Coins that a leader gives don't count.
+- **Streaks.** A day counts when a person finishes at least one task. It counts for the day they selected **Done**, so a slow check never breaks a streak. One missed day is forgiven, and then the next seven days have to go by before another one is. A task that is sent back stops counting.
+- **Leaderboard.** Coins earned from tasks this week, starting over on Sunday. It ranks earnings and not balances, so spending never lowers anyone's place. It starts off, because the youngest usually loses at home.
 
 ## People and devices
 
@@ -171,10 +171,12 @@ interface CoinEntry { id: string; person: string; amount: number; at: string; wh
 
 interface Item { id: string; title: string; icon?: string; price: number; stock?: number; weekly?: number }
 
+interface Goal { id: string; title: string; icon?: string; amount: number; earned: number; reached?: string; ended?: string }
+
 interface Ticket { id: string; person: string; item: string; title: string; icon?: string; paid: number; state: 'pocket' | 'asked' | 'given' | 'refunded' }
 ```
 
-- A balance is the sum of a person's coin entries. Entries are never changed or deleted. A correction is a new entry.
+- A balance is the sum of a person's coin entries. Entries are never changed or deleted. A correction is a new entry. Each entry also keeps the balance after it, so nothing has to add them all up.
 - The reward is copied to the task when it is created, so changing a template never changes work in progress.
 - The group has one time zone, which decides when a day starts. It comes from the first leader's device, and leaders can change it.
 
@@ -193,7 +195,8 @@ The page changes when we publish it, but a group's Worker changes only when its 
 
 ## Limits
 
-- Cloudflare's free plan allows 100,000 requests a day for each account. Past that, the group gets errors until midnight UTC, not a bill.
+- Cloudflare's free plan allows 100,000 requests, 5 million rows read, and 100,000 rows written a day for each account. Past any of them, the group gets errors until midnight UTC, not a bill.
+- Showing the group reads about 400 rows after a year of five people doing five tasks a day. It must not grow with the number of tasks ever done.
 - An attack on one group's address affects only that group. An attack on the installer stops new setups, and existing groups keep working.
 - Updates reach a group only when its leader approves them, so the page must keep working with older Workers for a while.
 

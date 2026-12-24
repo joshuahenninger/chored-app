@@ -420,11 +420,32 @@ nav button[aria-current='true'] {
 	margin-bottom: 0.5rem;
 }
 
+.categories {
+	display: grid;
+	grid-template-columns: repeat(10, 1fr);
+	margin: 0.5rem 0;
+	border-bottom: 1px solid var(--line);
+}
+
+.categories button {
+	margin: 0;
+	padding: 0.375rem 0;
+	border-bottom: 3px solid transparent;
+	border-radius: 0;
+	font-size: 1.25rem;
+	line-height: 1.2;
+	background: none;
+}
+
+.categories button[aria-pressed='true'] {
+	border-color: var(--accent);
+}
+
 .emoji {
 	display: grid;
 	grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
-	max-height: 11.5rem;
-	margin-top: 0.5rem;
+	max-height: 14rem;
+	margin-top: 0.25rem;
 	overflow-y: auto;
 }
 

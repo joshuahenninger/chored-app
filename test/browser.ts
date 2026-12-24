@@ -116,7 +116,12 @@ try {
 	addressExists = true;
 	await titled(laptop, 'Your group is installed');
 	await laptop.getByLabel('First name or nickname').fill('Dad');
-	await laptop.getByLabel('Search, or type any emoji').fill('wiz');
+	await press(laptop, 'Food and drink');
+	await laptop.locator('.emoji').getByRole('button', { name: '🥦' }).waitFor();
+	await shot(laptop, 'category');
+	await laptop.getByLabel('Search, or type any emoji').fill('wizards');
+	await laptop.getByText('Matches', { exact: true }).waitFor();
+	assert.equal(await laptop.locator('.emoji button').first().textContent(), '🧙', 'the best match is first');
 	await press(laptop, '🧙');
 	await laptop.getByLabel('Color 3').check({ force: true });
 	await shot(laptop, 'claim');
@@ -286,6 +291,7 @@ try {
 	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
 	await laptop.getByLabel('What people earn').fill('stars');
 	await laptop.locator('section').filter({ has: laptop.getByLabel('What people earn') }).getByRole('button', { name: 'Add a picture' }).click();
+	await shot(laptop, 'currency');
 	await laptop.getByLabel('Search, or type any emoji').fill('⭐');
 	await press(laptop, '⭐');
 	await laptop.getByLabel('Leaderboard').check();

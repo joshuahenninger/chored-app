@@ -92,7 +92,8 @@ Leaders add the items and set the prices. An item can have a limited stock, a li
 ## Pictures
 
 - People, tasks, and store items can each have a picture. It is an emoji or a photo, and a person's emoji sits on a color they pick.
-- The picker has common emoji and a search, and takes any other emoji that someone types.
+- The picker has common emoji first, and then every emoji by category. It takes any other one that someone types, such as one with a skin tone.
+- Each emoji has many words that find it. A search takes words in any order, other forms of a word, and small misspellings.
 - A task or an item gets a matching emoji from its name, until someone picks a different one.
 - Only leaders can add photos. The page crops a photo to a small square before it sends it, which also removes where it was taken.
 

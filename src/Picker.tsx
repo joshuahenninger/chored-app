@@ -4,21 +4,26 @@ import { COLORS, Face, GroupContext, Icon, isPhoto } from './Face.tsx';
 import { TroubleNote } from './forms.tsx';
 import { ask, type Trouble } from './group.ts';
 import { shrinkPhoto } from './photo.ts';
-import { FACES, findEmoji, THINGS } from './text/emoji.ts';
+import { ALL_EMOJI } from './text/allEmoji.ts';
+import { CATEGORIES, FACES, findEmoji, THINGS, type Category } from './text/emoji.ts';
 import { en as text } from './text/en.ts';
 
 const FACES_FIRST = [...FACES, ...THINGS].map(([emoji]) => emoji);
 const THINGS_FIRST = [...THINGS, ...FACES].map(([emoji]) => emoji);
 
-/** Chooses an emoji from the grid, any other one by typing it, or a photo. */
-function Picker({ picture, first, onPick }: { picture: string | null; first: string[]; onPick: (picture: string) => void }) {
+/** Chooses an emoji by category or by searching, any other one by typing it, or a photo. */
+function Picker({ picture, common, onPick }: { picture: string | null; common: string[]; onPick: (picture: string) => void }) {
 	const group = useContext(GroupContext);
 	const [search, setSearch] = useState('');
+	const [category, setCategory] = useState<Category>('common');
 	const [trouble, setTrouble] = useState<Trouble | 'photo'>();
 	const [isBusy, setIsBusy] = useState(false);
 
 	const typed = firstEmoji(search);
-	const found = typed ? [typed] : search.trim() ? findEmoji(search) : first;
+	const isSearching = search.trim() !== '';
+	const inCategory = category === 'common' ? common : ALL_EMOJI[category].map(([emoji]) => emoji);
+	const found = typed ? [typed] : isSearching ? findEmoji(search) : inCategory;
+	const caption = !isSearching ? text.picture.categories[category] : found.length > 0 ? text.picture.matches : text.picture.nothing;
 
 	async function addPhoto(file: File | undefined) {
 		if (!file || !group) return;
@@ -59,14 +64,31 @@ function Picker({ picture, first, onPick }: { picture: string | null; first: str
 					<span>{isBusy ? text.picture.adding : text.picture.photo}</span>
 				</label>
 			</div>
-			<div className="emoji">
+			<div className="categories">
+				{CATEGORIES.map(([one, icon]) => (
+					<button
+						key={one}
+						type="button"
+						aria-label={text.picture.categories[one]}
+						aria-pressed={!isSearching && one === category}
+						onClick={() => {
+							setCategory(one);
+							setSearch('');
+						}}
+					>
+						{icon}
+					</button>
+				))}
+			</div>
+			<p className="quiet">{caption}</p>
+			{/* The key makes a new list start at its top. */}
+			<div className="emoji" key={isSearching ? search : category}>
 				{found.map((emoji) => (
 					<button key={emoji} type="button" aria-pressed={emoji === picture} onClick={() => onPick(emoji)}>
 						{emoji}
 					</button>
 				))}
 			</div>
-			{found.length === 0 && <p className="quiet">{text.picture.nothing}</p>}
 		</div>
 	);
 }
@@ -77,7 +99,7 @@ export function FacePicker({ face, onPick }: { face: string; onPick: (face: stri
 	return (
 		<fieldset>
 			<legend>{text.picture.title}</legend>
-			<Picker picture={picture} first={FACES_FIRST} onPick={(next) => onPick(color + next)} />
+			<Picker picture={picture} common={FACES_FIRST} onPick={(next) => onPick(color + next)} />
 			{!isPhoto(picture) && (
 				<div className="colors">
 					{COLORS.map((shade, index) => (
@@ -110,7 +132,7 @@ export function IconField({ icon, onPick }: { icon: string | null; onPick: (icon
 					{text.picture.remove}
 				</button>
 			)}
-			{isOpen && <Picker picture={icon} first={THINGS_FIRST} onPick={pick} />}
+			{isOpen && <Picker picture={icon} common={THINGS_FIRST} onPick={pick} />}
 		</div>
 	);
 }

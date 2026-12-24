@@ -116,11 +116,22 @@ export const en = {
 
 	person: {
 		name: 'First name or nickname',
-		face: 'Face',
-		faceNumber: (number: number) => `Face ${number}`,
-		moreFaces: 'More faces',
 		leader: 'Leader',
 		leaderMeans: 'Can add people, approve tasks, and run the store',
+	},
+
+	picture: {
+		title: 'Picture',
+		search: 'Search, or type any emoji',
+		searchShort: 'Search emoji',
+		nothing: 'Nothing matches. You can type any emoji instead.',
+		photo: 'Use a photo',
+		adding: 'Adding…',
+		cannotOpen: "This device can't open that file as a picture. Try a different one.",
+		add: 'Add a picture',
+		change: 'Change the picture',
+		remove: 'Remove it',
+		color: (number: number) => `Color ${number}`,
 	},
 
 	faces: {
@@ -132,6 +143,7 @@ export const en = {
 		hello: (name: string) => `Hi, ${name}`,
 		onTheWay: (amount: number) => `${amount.toLocaleString('en')} more on the way`,
 		board: 'Board',
+		store: 'Store',
 		group: 'Group',
 		history: 'History',
 		done: "I'm done",
@@ -146,8 +158,49 @@ export const en = {
 		edit: 'Edit',
 		editTitle: (name: string) => `Edit ${name}`,
 		pin: 'PIN',
+		coins: 'Coins',
 		remove: (name: string) => `Remove ${name}`,
 		confirmRemove: (name: string) => `Remove ${name} from the group? Their devices are disconnected, and any tasks they have go back to the board unpaid. Check their finished tasks first.`,
+	},
+
+	adjust: {
+		title: (name: string) => `Coins for ${name}`,
+		how: 'What to do',
+		give: 'Give coins',
+		take: 'Take coins back',
+		amount: 'How many',
+		why: 'Why (optional)',
+	},
+
+	store: {
+		title: 'Store',
+		tickets: 'Your tickets',
+		empty: 'Nothing for sale yet.',
+		emptyLeader: 'Nothing for sale yet. Add something worth earning, such as picking the movie.',
+		add: 'Add an item',
+		edit: 'Edit the item',
+		remove: 'Take it out of the store',
+
+		name: 'Item',
+		price: 'Price',
+		stock: 'How many there are',
+		perWeek: 'How many each person can buy a week',
+		noLimit: 'No limit',
+
+		buy: 'Buy',
+		confirm: (title: string, price: number, left: number) => `Buy "${title}" for ${price.toLocaleString('en')}? You'll have ${left.toLocaleString('en')} left.`,
+		soldOut: 'Sold out',
+		weekDone: 'No more until Sunday',
+		toGo: (amount: number) => `${amount.toLocaleString('en')} more to go`,
+		left: (count: number) => `${count} left`,
+		weekly: (bought: number, limit: number) => `${bought} of ${limit} this week`,
+
+		use: 'Use it',
+		refund: 'Refund',
+		give: 'Given',
+		decline: 'Not today',
+		wasDeclined: 'Not today. You can ask again later.',
+		wants: (name: string) => `${name} wants to use this`,
 	},
 
 	settings: {
@@ -166,11 +219,15 @@ export const en = {
 
 	history: {
 		title: 'History',
-		nothing: 'Finished tasks show up here.',
+		nothing: 'Finished tasks and purchases show up here.',
+		adjusted: 'Coins from a leader',
 		older: 'Show older',
 		day: (date: Date) => date.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
-		finished: (name: string, date: Date, approvedBy: string | null) =>
-			`${name}, ${date.toLocaleTimeString('en', { timeStyle: 'short' })}${approvedBy ? `. Checked by ${approvedBy}` : ''}`,
+		entry: (is: 'paid' | 'bought' | 'given' | 'refunded' | 'adjusted', name: string, by: string | null, date: Date) => {
+			const what = { paid: 'did it', bought: 'bought it', given: 'used the ticket', refunded: 'got a refund', adjusted: '' }[is];
+			const who = by && { paid: `Checked by ${by}`, bought: '', given: `Given by ${by}`, refunded: `Refunded by ${by}`, adjusted: `Changed by ${by}` }[is];
+			return `${`${name} ${what}`.trim()}, ${date.toLocaleTimeString('en', { timeStyle: 'short' })}${who ? `. ${who}` : ''}`;
+		},
 		missed: (name: string | null) => (name ? `${name} missed it` : 'Nobody did it'),
 	},
 
@@ -289,7 +346,10 @@ export const en = {
 		pinWait: (until: Date) => `Too many wrong PINs. Try again at ${until.toLocaleTimeString('en', { timeStyle: 'short' })}, or ask a leader to reset it.`,
 		needsPin: 'Leaders need a PIN here. Set one on your own device first.',
 		taken: (by: string) => `${by} got that one first.`,
-		changed: 'That task just changed. This is how it looks now.',
+		changed: 'That just changed. This is how it looks now.',
+		coins: "There aren't enough coins for that.",
+		soldOut: 'Someone just got the last one.',
+		weekLimit: "That's all for this week. It starts over on Sunday.",
 		lastLeader: 'A group needs at least one leader. Make someone else a leader first.',
 	},
 };

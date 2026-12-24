@@ -20,7 +20,7 @@ async function passTo(send: Send, route: Route) {
 	const request = route.request();
 	const body = request.postData();
 	const answer = await send(new URL(request.url()).pathname, { method: request.method(), headers: await request.allHeaders(), ...(body ? { body } : {}) });
-	await route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: await answer.text() });
+	await route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: Buffer.from(await answer.arrayBuffer()) });
 }
 
 async function newDevice(link = PAGE): Promise<Page> {
@@ -106,6 +106,9 @@ try {
 	addressExists = true;
 	await titled(laptop, 'Your group is installed');
 	await laptop.getByLabel('First name or nickname').fill('Dad');
+	await laptop.getByLabel('Search, or type any emoji').fill('wiz');
+	await press(laptop, '🧙');
+	await laptop.getByLabel('Color 3').check({ force: true });
 	await shot(laptop, 'claim');
 	await press(laptop, 'Start');
 	await titled(laptop, 'Hi, Dad');
@@ -118,6 +121,29 @@ try {
 	await press(laptop, 'Group');
 	await press(laptop, 'Add a person');
 	await laptop.getByLabel('First name or nickname').fill('Sam');
+	const photo = await laptop.evaluate(async () => {
+		const canvas = document.createElement('canvas');
+		canvas.width = 900;
+		canvas.height = 600;
+		const context = canvas.getContext('2d');
+		if (context) context.fillStyle = 'seagreen';
+		context?.fillRect(0, 0, 900, 600);
+		return canvas.toDataURL('image/png').split(',')[1] ?? '';
+	});
+	const pickPhoto = (page: Page, name: string, data: string) => page.locator('input[type=file]').setInputFiles({ name, mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
+	const button = await laptop.getByText('Use a photo').boundingBox();
+	assert.ok(button);
+	const middle = [button.x + button.width / 2, button.y + button.height / 2] as const;
+	assert.equal(await laptop.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute('type'), middle), 'file', 'a tap on the button lands on the file input');
+	const chooser = laptop.waitForEvent('filechooser');
+	await laptop.mouse.click(...middle);
+	await chooser;
+	await pickPhoto(laptop, 'broken.png', 'AAAA');
+	await says(laptop, "can't open that file");
+	await pickPhoto(laptop, 'sam.png', photo);
+	const isLoaded = (page: Page) => page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.face img')].some((image) => image.naturalWidth === 256));
+	await isLoaded(laptop);
+	await shot(laptop, 'person');
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Add a person' }).click();
 	const sam = laptop.getByRole('listitem').filter({ hasText: 'Sam' });
 	await sam.getByRole('button', { name: 'Invite' }).click();
@@ -127,6 +153,7 @@ try {
 
 	const phone = await newDevice(samsLink);
 	await titled(phone, 'Are you Sam?');
+	await isLoaded(phone);
 	await shot(phone, 'join');
 	await press(phone, "Yes, I'm Sam");
 	await titled(phone, 'Hi, Sam');
@@ -160,6 +187,7 @@ try {
 	await press(laptop, 'Board');
 	await press(laptop, 'Add a task');
 	await laptop.getByLabel('Task', { exact: true }).fill('Dishes');
+	await laptop.getByRole('button', { name: 'Change the picture' }).getByText('🍽️').waitFor();
 	await laptop.getByLabel('Reward').fill('8');
 	await laptop.getByText('More options').click();
 	await laptop.getByLabel('Note').fill('The pans too');
@@ -203,8 +231,44 @@ try {
 	await phone.getByRole('listitem').filter({ hasText: 'Feed the cat' }).getByRole('button', { name: 'Claim' }).waitFor();
 	await titled(laptop, 'Coming up');
 
+	await press(laptop, 'Store');
+	await press(laptop, 'Add an item');
+	await laptop.getByLabel('Item', { exact: true }).fill('Pick the movie');
+	await laptop.getByLabel('Price').fill('6');
+	await laptop.getByText('More options').click();
+	await laptop.getByLabel('How many each person can buy').fill('2');
+	await shot(laptop, 'item');
+	await press(laptop, 'Add');
+	await press(phone, 'Store');
+	const movie = (page: Page) => page.getByRole('listitem').filter({ hasText: 'Pick the movie' });
+	phone.once('dialog', (dialog) => {
+		assert.equal(dialog.message(), 'Buy "Pick the movie" for 6? You\'ll have 2 left.');
+		return dialog.accept();
+	});
+	await movie(phone).getByRole('button', { name: 'Buy' }).click();
+	await phone.getByText('4 more to go').waitFor();
+	await press(phone, 'Use it');
+	await press(laptop, 'Board');
+	await laptop.getByText('Sam wants to use this').waitFor();
+	await shot(laptop, 'asked');
+	await press(laptop, 'Not today');
+	await phone.getByText('You can ask again later').waitFor();
+	await shot(phone, 'store');
+	await press(phone, 'Use it');
+	await press(laptop, 'Given');
+	await titled(laptop, 'Up for grabs');
+	await phone.getByText('Your tickets').waitFor({ state: 'detached' });
+
+	await press(laptop, 'Group');
+	await sam.first().getByRole('button', { name: 'Coins' }).click();
+	await laptop.getByLabel('How many', { exact: true }).fill('4');
+	await laptop.getByLabel('Why').fill('Great report card');
+	await laptop.getByRole('dialog').getByRole('button', { name: 'Give coins' }).click();
+	await phone.getByText('6 coins', { exact: true }).first().waitFor();
+
 	await press(phone, 'History');
 	await dishes(phone).getByText('Checked by Dad').waitFor();
+	await phone.getByText('Great report card').waitFor();
 	await shot(phone, 'history');
 	await press(phone, 'Board');
 
@@ -229,7 +293,7 @@ try {
 	await laptop.reload();
 	await titled(laptop, 'Hi, Dad');
 
-	const old = { is: 'person', you: { id: 'x', name: 'Dad', face: '0000', role: 'leader', hasPin: false }, isShared: false, people: [], devices: [] };
+	const old = { is: 'person', you: { id: 'x', name: 'Dad', face: '0🦊', role: 'leader', hasPin: false }, isShared: false, people: [], devices: [] };
 	await newPhone.context().route('https://*.workers.dev/**', (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' }, json: old }));
 	await newPhone.reload();
 	await titled(newPhone, 'Your group needs an update');

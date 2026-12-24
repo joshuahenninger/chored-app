@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import type { Person, PersonView, Task } from '../shared/api.ts';
 import { Coins } from './Coins.tsx';
-import { Face } from './Face.tsx';
+import { Face, Icon } from './Face.tsx';
 import { Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
 import type { Trouble } from './group.ts';
@@ -14,7 +14,7 @@ const SOON = 5;
 type Open = { is: 'add' } | { is: 'edit'; task: Task } | { is: 'sendBack'; task: Task } | { is: 'assign'; task: Task };
 
 export function Board({ view, change }: { view: PersonView; change: Change }) {
-	const { you, people, tasks, lead } = view;
+	const { you, people, tasks, tickets, lead } = view;
 	const [open, setOpen] = useState<Open>();
 	const [trouble, setTrouble] = useState<Trouble>();
 	const [isBusy, setIsBusy] = useState(false);
@@ -49,6 +49,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 	);
 
 	const needsYou = tasks.filter(({ state }) => lead && (state.is === 'done' || state.is === 'suggested'));
+	const asked = tickets.filter(({ isAsked }) => lead && isAsked);
 	const suggested = tasks.filter(({ state }) => !lead && state.is === 'suggested');
 	const mine = tasks.filter(({ state }) => (state.is === 'claimed' || (state.is === 'done' && !lead)) && state.by === you.id);
 	const open_ = tasks.filter(({ state }) => state.is === 'open');
@@ -58,7 +59,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 		<>
 			<TroubleNote trouble={trouble} />
 
-			<Section title={text.board.needsYou} count={needsYou.length}>
+			<Section title={text.board.needsYou} count={needsYou.length + asked.length}>
 				{needsYou.map((task) =>
 					task.state.is === 'suggested'
 						? card(
@@ -78,6 +79,21 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 								task.state.is === 'done' ? text.board.doneBy(nameOf(task.state.by)) : undefined,
 							),
 				)}
+				{asked.map(({ id, person, title, icon, note }) => (
+					<li key={id}>
+						<Icon icon={icon} />
+						<div>
+							<strong>{title}</strong>
+							<small>{text.store.wants(nameOf(person))}</small>
+							{note && <small className="note">{note}</small>}
+						</div>
+						<div className="actions">
+							{button(text.store.give, () => void act('POST /tickets/give', { ticket: id }), 'small go')}
+							{button(text.store.decline, () => void act('POST /tickets/decline', { ticket: id }))}
+							{button(text.store.refund, () => void act('POST /tickets/refund', { ticket: id }))}
+						</div>
+					</li>
+				))}
 			</Section>
 
 			<Section title={text.board.mine} count={mine.length}>
@@ -131,8 +147,9 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 
 			{lead && (
 				<Section title={text.board.comingUp} count={lead.templates.length}>
-					{lead.templates.slice(0, SOON).map(({ id, title, next }) => (
+					{lead.templates.slice(0, SOON).map(({ id, title, icon, next }) => (
 						<li key={id}>
+							<Icon icon={icon} />
 							<div>
 								<strong>{title}</strong>
 								<small>{text.board.showsUp(new Date(next))}</small>
@@ -200,6 +217,7 @@ function TaskCard({ task, status, reservedFor, children }: { task: Task; status:
 	].filter(Boolean);
 	return (
 		<li>
+			<Icon icon={task.icon} />
 			<div>
 				<strong>{task.title}</strong>
 				{status?.trim() && <small>{status}</small>}

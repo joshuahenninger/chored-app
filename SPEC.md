@@ -74,7 +74,7 @@ The group records everything that happens, with who did it and when. That covers
 
 An entry keeps the names, the reward, and the task's other details as they were at that moment. Renaming a task or removing a person later never changes it. Entries are never changed or deleted.
 
-**History** shows finished tasks, with who did each one, when, what it paid, and who checked it. Leaders see everyone's, and what was missed. Members see their own.
+**History** shows finished tasks, purchases, used tickets, refunds, and coins that a leader gave or took, with who, when, how many coins, and which leader was involved. Leaders see everyone's, and what was missed. Members see their own.
 
 ## Store
 
@@ -82,7 +82,19 @@ An entry keeps the names, the reward, and the task's other details as they were 
 2. When they select **Use it**, the ticket joins the leaders' list.
 3. A leader selects **Given**, says "not today" so the ticket goes back in the pocket, or refunds the coins.
 
-Leaders add the items and set the prices. An item can have a limited stock, a limit on how many each person can buy a week, or both.
+Leaders add the items and set the prices. An item can have a limited stock, a limit on how many each person can buy a week, or both. A week starts on Sunday.
+
+- A ticket keeps the item's name and price from when it was bought, even if a leader changes or deletes the item.
+- A refund puts the item back in stock, and it no longer counts toward the week.
+- A leader's own ticket needs no one else to hand it over.
+- Leaders can give a person coins or take some back, with a reason. Nobody can end up below zero.
+
+## Pictures
+
+- People, tasks, and store items can each have a picture. It is an emoji or a photo, and a person's emoji sits on a color they pick.
+- The picker has common emoji and a search, and takes any other emoji that someone types.
+- A task or an item gets a matching emoji from its name, until someone picks a different one.
+- Only leaders can add photos. The page crops a photo to a small square before it sends it, which also removes where it was taken.
 
 ## Fun
 
@@ -131,16 +143,17 @@ Setting up again on the same account updates the Worker, keeps the data, and mak
 The group's Worker keeps everything in one SQLite database, and it makes every change one at a time.
 
 ```ts
-interface Person { id: string; name: string; face: string; /* four digits that pick the parts of a drawn face */ role: 'leader' | 'member'; pin?: string } // the PIN is stored hashed
+interface Person { id: string; name: string; face: string; /* a digit that picks the color, and then a picture */ role: 'leader' | 'member'; pin?: string } // the PIN is stored hashed
 interface Device { id: string; secret: string; person?: string; acting?: string; about: string } // a shared device has no person, and remembers who tapped. The secret is stored hashed
 
-interface Template { id: string; title: string; reward: number; checked: boolean; schedule: Schedule; missed: 'replace' | 'add' }
+interface Template { id: string; title: string; icon?: string; reward: number; checked: boolean; schedule: Schedule; missed: 'replace' | 'add' }
 
 interface Happening { id: number; at: number; what: string; by?: string; person?: string; about?: string; amount?: number; details: object } // also keeps the names of both people
 
 interface Task {
 	id: string; // for a scheduled task, its template and due time, so it can't be added twice
 	title: string;
+	icon?: string; // an emoji, or the name of a photo
 	reward: number;
 	golden: boolean;
 	checked: boolean;
@@ -156,7 +169,9 @@ interface Task {
 
 interface CoinEntry { id: string; person: string; amount: number; at: string; why: 'task' | 'purchase' | 'refund' | 'adjustment'; source?: string }
 
-interface Ticket { id: string; person: string; item: string; paid: number; state: 'pocket' | 'asked' | 'given' | 'refunded' }
+interface Item { id: string; title: string; icon?: string; price: number; stock?: number; weekly?: number }
+
+interface Ticket { id: string; person: string; item: string; title: string; icon?: string; paid: number; state: 'pocket' | 'asked' | 'given' | 'refunded' }
 ```
 
 - A balance is the sum of a person's coin entries. Entries are never changed or deleted. A correction is a new entry.
@@ -165,7 +180,8 @@ interface Ticket { id: string; person: string; item: string; paid: number; state
 
 ## Privacy and security
 
-- Chored asks for a first name or nickname and a drawn face. It has no photos, emails, or birthdays.
+- Chored asks for a first name or nickname and a picture, which can be an emoji. It has no emails or birthdays.
+- Photos are optional, and stay in the group's own storage. Each has a long random address that only the group's screens show, and anyone who has that address can open the photo. A person's photo is deleted when it is changed or the person is removed.
 - An invite works once and expires after a day. The app then gives the device its own secret, which a leader can cancel.
 - The group's Worker checks the person and their role on every request. Hiding a button is never the only protection.
 - The page contacts only its own address, the installer, Cloudflare, and the group's Worker. It has no analytics or ads.
@@ -230,4 +246,5 @@ Each step ends with something to check before the next one starts.
 ## Open questions
 
 - The domain name
+- Whether adding a photo works from a real phone. It didn't in one app's built-in browser, and a phone can't open the test site directly.
 - Whether the approval screen reads well enough with one permission and a page of explanation before it

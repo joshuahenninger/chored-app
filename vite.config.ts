@@ -14,7 +14,7 @@ export default defineConfig(({ mode, command }) => {
 		"default-src 'none'",
 		"script-src 'self'",
 		"style-src 'self'",
-		"img-src 'self'",
+		"img-src 'self' https://*.workers.dev",
 		`connect-src 'self' ${VITE_INSTALLER} https://dash.cloudflare.com https://cloudflare-dns.com https://*.workers.dev wss://*.workers.dev`,
 		"base-uri 'none'",
 		"form-action 'none'",

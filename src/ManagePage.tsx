@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { encode } from 'uqr';
 import type { Device, GroupSettings, LeaderView, Person, PersonView, Template } from '../shared/api.ts';
 import { Coins } from './Coins.tsx';
-import { Face, randomFace } from './Face.tsx';
+import { Face, Icon, randomFace } from './Face.tsx';
 import { type Act, PersonForm, PinForm, Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
@@ -10,7 +10,7 @@ import { inviteLink } from './invite.ts';
 import { TaskForm } from './TaskForm.tsx';
 import { en as text } from './text/en.ts';
 
-type Open = { is: 'add' } | { is: 'edit'; person: Person } | { is: 'pin'; person: Person } | { is: 'invite'; person: Person | null } | { is: 'template'; template: Template };
+type Open = { is: 'add' } | { is: 'edit'; person: Person } | { is: 'pin'; person: Person } | { is: 'invite'; person: Person | null } | { is: 'coins'; person: Person } | { is: 'template'; template: Template };
 
 /** Where leaders look after the people, the devices, and the settings. */
 export function ManagePage({ view, lead, group, change }: { view: PersonView; lead: LeaderView; group: SavedGroup; change: Change }) {
@@ -48,6 +48,9 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 								<button className="small" onClick={() => setOpen({ is: 'pin', person })}>
 									{text.people.pin}
 								</button>
+								<button className="small" onClick={() => setOpen({ is: 'coins', person })}>
+									{text.people.coins}
+								</button>
 							</div>
 						</li>
 					))}
@@ -60,6 +63,7 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 					<ul className="list">
 						{lead.templates.map((template) => (
 							<li key={template.id}>
+								<Icon icon={template.icon} />
 								<div>
 									<strong>{template.title}</strong>
 									<small>{text.schedule(template.schedule)}</small>
@@ -115,6 +119,11 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 					<SetPin person={open.person} isOwnDevice={open.person.id === you.id && !isShared} save={save} />
 				</Sheet>
 			)}
+			{open?.is === 'coins' && (
+				<Sheet title={text.adjust.title(open.person.name)} onClose={close}>
+					<CoinsForm onSubmit={(input) => save('POST /coins', { ...input, person: open.person.id })} />
+				</Sheet>
+			)}
 			{open?.is === 'invite' && (
 				<Sheet title={open.person ? text.invite.title(open.person.name) : text.invite.sharedTitle} onClose={close}>
 					<InviteLink group={group} person={open.person} />
@@ -137,6 +146,44 @@ export function SetPin({ person, isOwnDevice, save }: { person: Person; isOwnDev
 				</button>
 			)}
 		</>
+	);
+}
+
+/** Gives coins, or takes some back. */
+function CoinsForm({ onSubmit }: { onSubmit: Act<{ amount: number; note: string | null }> }) {
+	const [amount, setAmount] = useState('');
+	const [note, setNote] = useState('');
+	const [isTaking, setIsTaking] = useState(false);
+	const [trouble, setTrouble] = useState<Trouble>();
+	const [isBusy, setIsBusy] = useState(false);
+
+	async function save(event: FormEvent) {
+		event.preventDefault();
+		setIsBusy(true);
+		setTrouble(await onSubmit({ amount: isTaking ? -Number(amount) : Number(amount), note: note.trim() || null }));
+		setIsBusy(false);
+	}
+
+	return (
+		<form onSubmit={save}>
+			<TroubleNote trouble={trouble} />
+			<label>
+				{text.adjust.how}
+				<select value={isTaking ? 'take' : 'give'} onChange={(event) => setIsTaking(event.target.value === 'take')}>
+					<option value="give">{text.adjust.give}</option>
+					<option value="take">{text.adjust.take}</option>
+				</select>
+			</label>
+			<label>
+				{text.adjust.amount}
+				<input type="number" inputMode="numeric" min={1} max={100_000} step={1} required value={amount} onChange={(event) => setAmount(event.target.value)} autoFocus />
+			</label>
+			<label>
+				{text.adjust.why}
+				<input value={note} onChange={(event) => setNote(event.target.value)} maxLength={80} autoComplete="off" />
+			</label>
+			<button disabled={isBusy}>{isTaking ? text.adjust.take : text.adjust.give}</button>
+		</form>
 	);
 }
 

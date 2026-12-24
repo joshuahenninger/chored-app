@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react';
 import type { GroupView, Person, PersonView } from '../shared/api.ts';
 import { Board } from './Board.tsx';
 import { Coins } from './Coins.tsx';
-import { Face } from './Face.tsx';
+import { Face, GroupContext } from './Face.tsx';
 import { PersonForm, PinForm, Sheet, TroubleNote } from './forms.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
 import { HistoryPage } from './HistoryPage.tsx';
 import { aboutThisDevice } from './invite.ts';
 import { follow } from './live.ts';
 import { ManagePage, SetPin } from './ManagePage.tsx';
+import { StorePage } from './StorePage.tsx';
 import { connect, lose, type Show } from './setup.ts';
 import { en as text } from './text/en.ts';
 
@@ -30,7 +31,7 @@ export function GroupPage({ group, view: first, show }: { group: SavedGroup; vie
 				showLatest(answer.ok);
 				return undefined;
 			}
-			if (['notAllowed', 'taken', 'changed'].includes(answer.problem.is)) {
+			if (['notAllowed', 'taken', 'changed', 'coins', 'soldOut', 'weekLimit'].includes(answer.problem.is)) {
 				// Something changed since this view, such as a role or a task. The new view shows how things are now.
 				const now = await ask(group, 'GET /group');
 				if ('ok' in now) showLatest(now.ok);
@@ -47,14 +48,13 @@ export function GroupPage({ group, view: first, show }: { group: SavedGroup; vie
 		return follow(group, (news) => ('ok' in news ? showLatest(news.ok) : lose(show)));
 	}, [group, show, showLatest, isConnected]);
 
-	switch (view.is) {
-		case 'setup':
-			return <Claim group={group} leaders={view.leaders} show={show} />;
-		case 'faces':
-			return <Faces people={view.people} change={change} />;
-		case 'person':
-			return <Home view={view} version={view.version} group={group} change={change} />;
-	}
+	return (
+		<GroupContext value={group}>
+			{view.is === 'setup' && <Claim group={group} leaders={view.leaders} show={show} />}
+			{view.is === 'faces' && <Faces people={view.people} change={change} />}
+			{view.is === 'person' && <Home view={view} version={view.version} group={group} change={change} />}
+		</GroupContext>
+	);
 }
 
 function Claim({ group, leaders, show }: { group: SavedGroup; leaders: Person[]; show: Show }) {
@@ -131,7 +131,7 @@ function Faces({ people, change }: { people: Person[]; change: Change }) {
 
 function Home({ view, version, group, change }: { view: PersonView; version: number; group: SavedGroup; change: Change }) {
 	const { you, isShared, tasks, coins, lead } = view;
-	const [tab, setTab] = useState<'board' | 'group' | 'history'>('board');
+	const [tab, setTab] = useState<'board' | 'store' | 'history' | 'group'>('board');
 	const [isSettingPin, setIsSettingPin] = useState(false);
 
 	useEffect(() => {
@@ -172,7 +172,7 @@ function Home({ view, version, group, change }: { view: PersonView; version: num
 			</section>
 
 			<nav>
-				{(['board', 'history', 'group'] as const).map(
+				{(['board', 'store', 'history', 'group'] as const).map(
 					(name) =>
 						(name !== 'group' || lead) && (
 							<button key={name} aria-current={tab === name} onClick={() => setTab(name)}>
@@ -182,6 +182,7 @@ function Home({ view, version, group, change }: { view: PersonView; version: num
 				)}
 			</nav>
 
+			{tab === 'store' && <StorePage view={view} change={change} />}
 			{tab === 'history' && <HistoryPage key={you.id} group={group} version={version} />}
 			{tab === 'group' && lead && <ManagePage view={view} lead={lead} group={group} change={change} />}
 			{(tab === 'board' || (tab === 'group' && !lead)) && <Board view={view} change={change} />}

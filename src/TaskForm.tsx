@@ -2,6 +2,8 @@ import { type FormEvent, useId, useState } from 'react';
 import type { LeaderView, Person, RememberedTask, Schedule, Task, Template } from '../shared/api.ts';
 import { type Act, TroubleNote } from './forms.tsx';
 import type { Trouble } from './group.ts';
+import { IconField } from './Picker.tsx';
+import { suggestEmoji } from './text/emoji.ts';
 import { en as text } from './text/en.ts';
 
 const LIMITS = [15, 30, 60, 120, 240, 1440, 4320];
@@ -65,6 +67,8 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 	const task = start && 'task' in start ? start.task : undefined;
 	const given = template ?? task;
 	const [title, setTitle] = useState(given?.title ?? '');
+	const [icon, setIcon] = useState(() => given?.icon ?? (task?.state.is === 'suggested' ? suggestEmoji(task.title) : null));
+	const [isIconChosen, setIsIconChosen] = useState(given !== undefined);
 	const [reward, setReward] = useState(String(given?.reward ?? lead.settings.reward));
 	const [note, setNote] = useState(given?.note ?? '');
 	const [due, setDue] = useState(toField(task?.due));
@@ -90,9 +94,11 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 
 	function typeTitle(typed: string) {
 		setTitle(typed);
+		const used = lead.remembered.find((known) => known.title.toLowerCase() === typed.trim().toLowerCase());
+		if (!isIconChosen) setIcon(used ? used.icon : suggestEmoji(typed));
 		if (isTouched) return;
-		const fresh: RememberedTask = { title: '', note: null, ...lead.settings, minutes: null, reserved: null };
-		const before = lead.remembered.find((known) => known.title.toLowerCase() === typed.trim().toLowerCase()) ?? fresh;
+		const fresh: RememberedTask = { title: '', icon: null, note: null, ...lead.settings, minutes: null, reserved: null };
+		const before = used ?? fresh;
 		setNote(before.note ?? '');
 		setReward(String(before.reward));
 		setChecked(before.checked);
@@ -104,7 +110,7 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 	async function save(event: FormEvent) {
 		event.preventDefault();
 		setIsBusy(true);
-		const details = { title: title.trim(), note: note.trim() || null, reward: Number(reward), checked, minutes: minutes || null, reserved: reserved || null };
+		const details = { title: title.trim(), icon, note: note.trim() || null, reward: Number(reward), checked, minutes: minutes || null, reserved: reserved || null };
 		setTrouble(
 			await onSubmit(repeats ? { ...details, schedule: toSchedule(repeat), missed: repeat.missed } : { ...details, due: due ? new Date(due).toISOString() : null }),
 		);
@@ -123,6 +129,13 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 					<option key={known.title} value={known.title} />
 				))}
 			</datalist>
+			<IconField
+				icon={icon}
+				onPick={(picked) => {
+					setIsIconChosen(true);
+					setIcon(picked);
+				}}
+			/>
 			<label>
 				{text.task.reward}
 				<input type="number" inputMode="numeric" min={0} max={100_000} step={1} required value={reward} onChange={(event) => touch(setReward)(event.target.value)} />

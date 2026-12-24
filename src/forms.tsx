@@ -1,7 +1,8 @@
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import type { Role } from '../shared/api.ts';
-import { Face, FacePicker, randomFace } from './Face.tsx';
+import { Face, randomFace } from './Face.tsx';
 import type { Trouble } from './group.ts';
+import { FacePicker } from './Picker.tsx';
 import { en as text } from './text/en.ts';
 
 export interface PersonDetails {

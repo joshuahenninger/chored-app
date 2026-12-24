@@ -1,6 +1,6 @@
 import type { Person } from '../shared/api.ts';
 import { leaveToApprove } from './cloudflare.ts';
-import { Face } from './Face.tsx';
+import { Face, GroupContext } from './Face.tsx';
 import { GroupPage } from './GroupPage.tsx';
 import { savedGroup } from './group.ts';
 import type { Invite } from './invite.ts';
@@ -78,7 +78,7 @@ function Body({ screen, show }: { screen: Screen; show: Show }) {
 function Join({ invite, person, show }: { invite: Invite; person: Person | null; show: Show }) {
 	return (
 		<section className="join">
-			{person && <Face face={person.face} size={120} />}
+			<GroupContext value={invite}>{person && <Face face={person.face} size={120} />}</GroupContext>
 			<h2>{person ? text.join.title(person.name) : text.join.sharedTitle}</h2>
 			<p>{person ? text.join.what(person.name) : text.join.sharedWhat}</p>
 			{savedGroup() && <p className="problem">{text.join.replaces}</p>}

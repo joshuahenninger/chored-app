@@ -1,0 +1,98 @@
+import { convertV4MiniflareOptions, Miniflare, type Request, Response } from 'miniflare';
+import { buildInstaller } from '../tools/workers.ts';
+
+export const PAGE = 'http://localhost:8791';
+export const TOKEN = 'the-token';
+
+const ok = (result: unknown) => Response.json({ success: true, errors: [], result });
+export const refuse = (status: number, code: number, message: string) => Response.json({ success: false, errors: [{ code, message }] }, { status });
+
+interface Account {
+	accounts: { id: string }[];
+	subdomain?: string;
+	/** Routes that answer differently from a healthy account's. */
+	refusals: Record<string, () => Response>;
+	enabled: boolean;
+	calls: string[];
+}
+
+interface Metadata {
+	main_module: string;
+	compatibility_date: string;
+	migrations?: object;
+	bindings: { type: string; name: string; text?: string }[];
+}
+
+/** Runs the real installer against a stand-in for Cloudflare, which runs what it uploads in Cloudflare's local runtime. */
+export async function startFakeCloudflare() {
+	const account: Account = { accounts: [{ id: 'acct' }], refusals: {}, enabled: false, calls: [] };
+	let worker: Miniflare | undefined;
+
+	async function api(request: Request): Promise<Response> {
+		const url = new URL(request.url);
+		const route = `${request.method} ${url.pathname.replace('/client/v4', '')}`;
+		account.calls.push(route);
+		if (url.origin !== 'https://api.cloudflare.com' || request.headers.get('authorization') !== `Bearer ${TOKEN}`) return refuse(401, 10000, 'Authentication error');
+		const refusal = account.refusals[route];
+		if (refusal) return refusal();
+
+		switch (route) {
+			case 'GET /accounts':
+				return ok(account.accounts);
+			case 'GET /accounts/acct/workers/scripts':
+				return ok(worker ? [{ id: 'chored-group' }] : []);
+			case 'GET /accounts/acct/workers/subdomain':
+				return account.subdomain ? ok({ subdomain: account.subdomain }) : refuse(404, 10007, 'No workers.dev subdomain');
+			case 'PUT /accounts/acct/workers/subdomain':
+				account.subdomain = ((await request.json()) as { subdomain: string }).subdomain;
+				return ok({ subdomain: account.subdomain });
+			case 'PUT /accounts/acct/workers/scripts/chored-group': {
+				const form = await request.formData();
+				const read = (name: string) => (form.get(name) as unknown as Blob).text();
+				const metadata: Metadata = JSON.parse(await read('metadata'));
+				if (Boolean(metadata.migrations) === Boolean(worker)) return refuse(412, 10079, 'Migration tag precondition failed');
+				const options = convertV4MiniflareOptions({
+					modules: true,
+					script: await read(metadata.main_module),
+					compatibilityDate: metadata.compatibility_date,
+					durableObjects: { GROUP: { className: 'Group', useSQLite: true } },
+					bindings: Object.fromEntries(metadata.bindings.flatMap(({ name, text }) => (text === undefined ? [] : [[name, text]]))),
+				});
+				if (worker) await worker.setOptions(options);
+				else worker = new Miniflare(options);
+				await worker.ready;
+				return ok({ id: 'chored-group' });
+			}
+			case 'POST /accounts/acct/workers/scripts/chored-group/subdomain':
+				account.enabled = true;
+				return ok({ enabled: true });
+			default:
+				return refuse(404, 7003, `No route for ${route}`);
+		}
+	}
+
+	const installer = new Miniflare(
+		convertV4MiniflareOptions({
+			modules: true,
+			script: await buildInstaller(),
+			compatibilityDate: '2026-08-01',
+			bindings: { PAGE_ORIGIN: PAGE },
+			outboundService: api,
+		}),
+	);
+	await installer.ready;
+
+	return {
+		account,
+		installer,
+		/** Calls the group's Worker, as its public address would. */
+		group(path: string, init: { method?: string; headers?: Record<string, string> } = {}) {
+			if (!worker || !account.enabled) throw new Error('The group has no address yet.');
+			return worker.dispatchFetch(`https://group.test${path}`, init);
+		},
+		async stop() {
+			await installer.dispose();
+			await worker?.dispose();
+		},
+	};
+}

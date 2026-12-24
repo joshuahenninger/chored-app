@@ -82,10 +82,13 @@ Version 1 has all of these. A leader can turn each extra off.
 
 ## People and devices
 
-- A personal invite signs one person in on one device.
+- A personal invite signs one person in on one device. The leader shows it as a code to scan, or sends it as a link.
 - A leader can set up a shared device, such as a tablet on the fridge. It shows everyone's faces, and people tap theirs.
-- On a shared device, members can have a 4-digit PIN, and leaders must have one. The group's Worker checks PINs and limits wrong guesses.
-- A leader can reset a PIN and disconnect a device.
+- On a shared device, members can have a 4-digit PIN, and leaders must have one. The group's Worker checks PINs. After five wrong guesses in a row a person has to wait a minute, and each wrong guess after that doubles the wait, up to an hour.
+- A shared device goes back to the faces after two minutes without a touch, or when the person selects **I'm done**.
+- People choose their own PIN on their own device. A leader can set or remove anyone's PIN from any device. Members can't choose one on a shared device, because anyone could tap a face that has no PIN and lock its owner out.
+- A leader can disconnect a device.
+- A leader can make another person a leader. A group always has at least one.
 
 ## Claims
 
@@ -100,7 +103,9 @@ Version 1 has all of these. A leader can turn each extra off.
 3. An installer that Chored runs puts the Worker in the leader's account. It never stores the leader's permission or sees the leader key, and the page cancels that permission right after the install.
 4. The page waits until public DNS has the group's address before it opens it.
 
-Setting up again on the same account updates the Worker, keeps the data, and makes a new leader key. This is how a leader who lost a device gets back in.
+The leader key works once. The leader uses it to say who they are, and their device gets its own secret.
+
+Setting up again on the same account updates the Worker, keeps the data, and makes a new leader key. This is how a leader who lost a device gets back in. Every other device stays connected, so the leader should disconnect the lost one.
 
 - The permission covers every Worker in the account while it lasts. Someone who already uses Cloudflare should make a separate account for Chored.
 - Cloudflare requires a verified domain before anyone outside our own account can approve the app.
@@ -110,8 +115,8 @@ Setting up again on the same account updates the Worker, keeps the data, and mak
 The group's Worker keeps everything in one SQLite database, and it makes every change one at a time.
 
 ```ts
-interface Person { id: string; name: string; face: string; role: 'leader' | 'member'; pin?: string } // the PIN is stored hashed
-interface Device { id: string; secret: string; person?: string } // a shared device has no person, and the secret is stored hashed
+interface Person { id: string; name: string; face: string; /* four digits that pick the parts of a drawn face */ role: 'leader' | 'member'; pin?: string } // the PIN is stored hashed
+interface Device { id: string; secret: string; person?: string; acting?: string; about: string } // a shared device has no person, and remembers who tapped. The secret is stored hashed
 
 interface Template { id: string; title: string; reward: number; checked: boolean; schedule?: Schedule; missed: 'replace' | 'add up' }
 

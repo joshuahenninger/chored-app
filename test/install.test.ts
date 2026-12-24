@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
-import { sha256 } from '../shared/hash.ts';
-import { PAGE, refuse, startFakeCloudflare, TOKEN } from './fakeCloudflare.ts';
+import { sha256 } from '../shared/secrets.ts';
+import { PAGE, refuse, startFakeCloudflare } from './fakeCloudflare.ts';
 
 let cloudflare: Awaited<ReturnType<typeof startFakeCloudflare>>;
 beforeEach(async () => {
@@ -9,11 +9,7 @@ beforeEach(async () => {
 afterEach(() => cloudflare.stop());
 
 async function install(leaderKey: string, { origin = PAGE, hash = '' } = {}) {
-	const response = await cloudflare.installer.dispatchFetch('https://installer.test/install', {
-		method: 'POST',
-		headers: { origin, authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
-		body: JSON.stringify({ leaderKeyHash: hash || (await sha256(leaderKey)) }),
-	});
+	const response = await cloudflare.install(hash || (await sha256(leaderKey)), origin);
 	const body = await response.text();
 	return { status: response.status, answer: body ? JSON.parse(body) : undefined };
 }
@@ -25,8 +21,8 @@ test('a new account gets an address and a group that only its leader can open', 
 	expect(status).toBe(200);
 	expect(answer.url).toMatch(/^https:\/\/chored-group\.chored-[0-9a-f]{8}\.workers\.dev$/);
 	expect((await open('first')).status).toBe(200);
-	expect((await open('wrong')).status).toBe(403);
-	expect((await open()).status).toBe(403);
+	expect((await open('wrong')).status).toBe(401);
+	expect((await open()).status).toBe(401);
 });
 
 test('setting up again keeps the group and replaces the leader key', async () => {
@@ -34,7 +30,7 @@ test('setting up again keeps the group and replaces the leader key', async () =>
 	const before = await (await open('first')).json();
 	expect(await install('second')).toEqual(first);
 	expect(await (await open('second')).json()).toEqual(before);
-	expect((await open('first')).status).toBe(403);
+	expect((await open('first')).status).toBe(401);
 });
 
 test('an account that already has an address keeps it', async () => {

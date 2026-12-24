@@ -27,6 +27,7 @@ interface Metadata {
 export async function startFakeCloudflare() {
 	const account: Account = { accounts: [{ id: 'acct' }], refusals: {}, enabled: false, calls: [] };
 	let worker: Miniflare | undefined;
+	let deploy: (ahead: number) => Promise<void> = async () => {};
 
 	async function api(request: Request): Promise<Response> {
 		const url = new URL(request.url);
@@ -51,16 +52,20 @@ export async function startFakeCloudflare() {
 				const read = (name: string) => (form.get(name) as unknown as Blob).text();
 				const metadata: Metadata = JSON.parse(await read('metadata'));
 				if (Boolean(metadata.migrations) === Boolean(worker)) return refuse(412, 10079, 'Migration tag precondition failed');
-				const options = convertV4MiniflareOptions({
-					modules: true,
-					script: await read(metadata.main_module),
-					compatibilityDate: metadata.compatibility_date,
-					durableObjects: { GROUP: { className: 'Group', useSQLite: true } },
-					bindings: Object.fromEntries(metadata.bindings.flatMap(({ name, text }) => (text === undefined ? [] : [[name, text]]))),
-				});
-				if (worker) await worker.setOptions(options);
-				else worker = new Miniflare(options);
-				await worker.ready;
+				const code = await read(metadata.main_module);
+				deploy = async (ahead) => {
+					const options = convertV4MiniflareOptions({
+						modules: true,
+						script: `const now = Date.now; Date.now = () => now() + ${ahead};\n${code}`,
+						compatibilityDate: metadata.compatibility_date,
+						durableObjects: { GROUP: { className: 'Group', useSQLite: true } },
+						bindings: Object.fromEntries(metadata.bindings.flatMap(({ name, text }) => (text === undefined ? [] : [[name, text]]))),
+					});
+					if (worker) await worker.setOptions(options);
+					else worker = new Miniflare(options);
+					await worker.ready;
+				};
+				await deploy(0);
 				return ok({ id: 'chored-group' });
 			}
 			case 'POST /accounts/acct/workers/scripts/chored-group/subdomain':
@@ -85,8 +90,17 @@ export async function startFakeCloudflare() {
 	return {
 		account,
 		installer,
+		/** Installs or updates the group, the way the page does. */
+		install: (leaderKeyHash: string, origin = PAGE) =>
+			installer.dispatchFetch('https://installer.test/install', {
+				method: 'POST',
+				headers: { origin, authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+				body: JSON.stringify({ leaderKeyHash }),
+			}),
+		/** Moves the group's clock to this many milliseconds after the real one. */
+		skipAhead: (ahead: number) => deploy(ahead),
 		/** Calls the group's Worker, as its public address would. */
-		group(path: string, init: { method?: string; headers?: Record<string, string> } = {}) {
+		group(path: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) {
 			if (!worker || !account.enabled) throw new Error('The group has no address yet.');
 			return worker.dispatchFetch(`https://group.test${path}`, init);
 		},

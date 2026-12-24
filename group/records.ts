@@ -1,0 +1,152 @@
+import type { Device, Person, Role } from '../shared/api.ts';
+import { Refusal } from './refusal.ts';
+
+export type PersonRow = {
+	id: string;
+	name: string;
+	face: string;
+	role: Role;
+	/** Hashed. */
+	pin: string | null;
+	pin_misses: number;
+	pin_wait: number;
+};
+
+export type DeviceRow = {
+	id: string;
+	/** Nobody, for a shared device. */
+	person: string | null;
+	/** Who tapped their face on a shared device, and until when it stays theirs. */
+	acting: string | null;
+	acting_until: number;
+	about: string;
+	added: number;
+	seen: number;
+};
+
+const TABLES = `
+	CREATE TABLE IF NOT EXISTS facts (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+	CREATE TABLE IF NOT EXISTS people (
+		id TEXT PRIMARY KEY, name TEXT NOT NULL, face TEXT NOT NULL, role TEXT NOT NULL, added INTEGER NOT NULL,
+		pin TEXT, pin_misses INTEGER NOT NULL DEFAULT 0, pin_wait INTEGER NOT NULL DEFAULT 0
+	);
+	CREATE TABLE IF NOT EXISTS devices (
+		id TEXT PRIMARY KEY, secret TEXT NOT NULL UNIQUE, person TEXT, acting TEXT, acting_until INTEGER NOT NULL DEFAULT 0,
+		about TEXT NOT NULL, added INTEGER NOT NULL, seen INTEGER NOT NULL
+	);
+	CREATE TABLE IF NOT EXISTS invites (secret TEXT PRIMARY KEY, person TEXT, expires INTEGER NOT NULL);
+`;
+
+const HOUR = 3_600_000;
+
+/** The group's tables. Secrets and PINs come in already hashed. */
+export class Records {
+	private readonly sql: SqlStorage;
+
+	constructor(sql: SqlStorage) {
+		this.sql = sql;
+		sql.exec(TABLES);
+		sql.exec("INSERT OR IGNORE INTO facts VALUES ('created', ?)", new Date().toISOString());
+	}
+
+	private first<Row extends Record<string, SqlStorageValue>>(query: string, ...values: SqlStorageValue[]): Row | undefined {
+		return this.sql.exec<Row>(query, ...values).toArray()[0];
+	}
+
+	fact(name: string): string | undefined {
+		return this.first<{ value: string }>('SELECT value FROM facts WHERE name = ?', name)?.value;
+	}
+
+	setFact(name: string, value: string): void {
+		this.sql.exec('INSERT OR REPLACE INTO facts VALUES (?, ?)', name, value);
+	}
+
+	people(): Person[] {
+		return this.sql.exec<PersonRow>('SELECT * FROM people ORDER BY added, rowid').toArray().map(showPerson);
+	}
+
+	person(id: string): PersonRow {
+		const person = this.first<PersonRow>('SELECT * FROM people WHERE id = ?', id);
+		if (!person) throw new Refusal({ is: 'input' });
+		return person;
+	}
+
+	leaderCount(): number {
+		return this.people().filter(({ role }) => role === 'leader').length;
+	}
+
+	addPerson(name: string, face: string, role: Role): string {
+		const id = crypto.randomUUID();
+		this.sql.exec('INSERT INTO people (id, name, face, role, added) VALUES (?, ?, ?, ?, ?)', id, name, face, role, Date.now());
+		return id;
+	}
+
+	editPerson(id: string, name: string, face: string, role: Role): void {
+		this.sql.exec('UPDATE people SET name = ?, face = ?, role = ? WHERE id = ?', name, face, role, id);
+	}
+
+	setPin(id: string, pin: string | null): void {
+		this.sql.exec('UPDATE people SET pin = ?, pin_misses = 0, pin_wait = 0 WHERE id = ?', pin, id);
+	}
+
+	setPinMisses(id: string, misses: number, wait: number): void {
+		this.sql.exec('UPDATE people SET pin_misses = ?, pin_wait = ? WHERE id = ?', misses, wait, id);
+	}
+
+	deviceBySecret(secret: string): DeviceRow | undefined {
+		return this.first<DeviceRow>('SELECT * FROM devices WHERE secret = ?', secret);
+	}
+
+	devices(thisDevice: string): Device[] {
+		const rows = this.sql.exec<DeviceRow>('SELECT * FROM devices ORDER BY added, rowid').toArray();
+		return rows.map(({ id, person, about, added, seen }) => ({
+			id,
+			person,
+			about,
+			added: new Date(added).toISOString(),
+			seen: new Date(seen).toISOString(),
+			isThis: id === thisDevice,
+		}));
+	}
+
+	addDevice(secret: string, person: string | null, about: string): void {
+		const now = Date.now();
+		this.sql.exec('INSERT INTO devices (id, secret, person, about, added, seen) VALUES (?, ?, ?, ?, ?, ?)', crypto.randomUUID(), secret, person, about, now, now);
+	}
+
+	removeDevice(id: string): void {
+		this.sql.exec('DELETE FROM devices WHERE id = ?', id);
+	}
+
+	/** Saves when a device was last used, to the hour, so that most requests write nothing. */
+	markSeen({ id, seen }: DeviceRow, now: number): void {
+		if (now - seen > HOUR) this.sql.exec('UPDATE devices SET seen = ? WHERE id = ?', now, id);
+	}
+
+	setActing(device: string, person: string | null, until: number): void {
+		this.sql.exec('UPDATE devices SET acting = ?, acting_until = ? WHERE id = ?', person, until, device);
+	}
+
+	/** Takes a person off every shared device, so that they have to tap their face again. */
+	endActing(person: string): void {
+		this.sql.exec('UPDATE devices SET acting = NULL WHERE acting = ?', person);
+	}
+
+	invite(secret: string, now: number): { person: string | null } | undefined {
+		return this.first<{ person: string | null }>('SELECT person FROM invites WHERE secret = ? AND expires > ?', secret, now);
+	}
+
+	addInvite(secret: string, person: string | null, expires: number): void {
+		this.sql.exec('DELETE FROM invites WHERE expires <= ?', Date.now());
+		this.sql.exec('INSERT INTO invites VALUES (?, ?, ?)', secret, person, expires);
+	}
+
+	/** Uses up an invite, and returns whether it was still there to use. */
+	takeInvite(secret: string): boolean {
+		return this.first('DELETE FROM invites WHERE secret = ? RETURNING secret', secret) !== undefined;
+	}
+}
+
+export function showPerson({ id, name, face, role, pin }: PersonRow): Person {
+	return { id, name, face, role, hasPin: pin !== null };
+}

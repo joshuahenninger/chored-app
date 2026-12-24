@@ -1,0 +1,201 @@
+import { afterEach, beforeEach, expect, test } from 'vitest';
+import type { Device, GroupView, Person } from '../shared/api.ts';
+import { sha256 } from '../shared/secrets.ts';
+import { startFakeCloudflare } from './fakeCloudflare.ts';
+
+type LeaderView = Extract<GroupView, { is: 'person' }> & { devices: Device[] };
+
+const MINUTE = 60_000;
+let cloudflare: Awaited<ReturnType<typeof startFakeCloudflare>>;
+let dad: string;
+
+beforeEach(async () => {
+	cloudflare = await startFakeCloudflare();
+	await cloudflare.install(await sha256('leader-key'));
+	dad = (await call('leader-key', 'POST /claim', { name: 'Dad', face: '0000', about: 'Laptop' })).body.secret;
+});
+afterEach(() => cloudflare.stop());
+
+async function call(secret: string | undefined, route: string, input: object = {}) {
+	const [method = '', path = ''] = route.split(' ');
+	const response = await cloudflare.group(path, {
+		method,
+		headers: secret ? { authorization: `Bearer ${secret}` } : {},
+		...(method === 'POST' ? { body: JSON.stringify(input) } : {}),
+	});
+	return { status: response.status, body: (await response.json()) as any };
+}
+
+const lead = async (route: string, input?: object): Promise<LeaderView> => (await call(dad, route, input)).body;
+
+async function add(name: string, role = 'member'): Promise<Person> {
+	const { people } = await lead('POST /people', { name, face: '1234', role });
+	return people.at(-1) as Person;
+}
+
+const invite = async (person: string | null): Promise<string> => (await call(dad, 'POST /invites', { person })).body.invite;
+const connect = async (person: string | null): Promise<string> => (await call(await invite(person), 'POST /join', { about: 'Phone' })).body.secret;
+
+test('the leader key makes one leader and then stops working', async () => {
+	expect(await lead('GET /group')).toMatchObject({
+		is: 'person',
+		isShared: false,
+		you: { name: 'Dad', role: 'leader', hasPin: false },
+		devices: [{ about: 'Laptop', isThis: true }],
+	});
+	expect(await call('leader-key', 'GET /group')).toEqual({ status: 401, body: { problem: { is: 'key' } } });
+});
+
+test('one leader key used many times at once makes one leader', async () => {
+	await cloudflare.install(await sha256('again'));
+	const claims = await Promise.all(['A', 'B', 'C', 'D'].map((name) => call('again', 'POST /claim', { name, face: '0000', about: 'x' })));
+	expect(claims.map(({ status }) => status).sort()).toEqual([200, 401, 401, 401]);
+	expect((await lead('GET /group')).people).toHaveLength(2);
+});
+
+test('setting up again lets a leader back in and leaves everyone connected', async () => {
+	const sam = await add('Sam');
+	const phone = await connect(sam.id);
+	await cloudflare.install(await sha256('second-key'));
+	const { body } = await call('second-key', 'GET /group');
+	expect(body).toMatchObject({ is: 'setup', leaders: [{ name: 'Dad' }] });
+	expect((await call('second-key', 'POST /claim', { person: sam.id, about: 'x' })).status).toBe(403);
+	const { secret } = (await call('second-key', 'POST /claim', { person: body.leaders[0].id, about: 'New phone' })).body;
+	expect((await call(secret, 'GET /group')).body).toMatchObject({ you: { name: 'Dad' }, people: [{ name: 'Dad' }, { name: 'Sam' }] });
+	expect((await call(phone, 'GET /group')).status).toBe(200);
+	expect((await call(dad, 'GET /group')).status).toBe(200);
+});
+
+test('an invite signs one person in on one device', async () => {
+	const sam = await add('Sam');
+	const link = await invite(sam.id);
+	expect((await call(link, 'GET /invite')).body).toEqual({ person: sam });
+	const joins = await Promise.all([1, 2, 3].map(() => call(link, 'POST /join', { about: 'Phone' })));
+	expect(joins.map(({ status }) => status).sort()).toEqual([200, 401, 401]);
+	const joined = joins.find(({ status }) => status === 200);
+	expect((await call(joined?.body.secret, 'GET /group')).body).toMatchObject({ is: 'person', you: { name: 'Sam', role: 'member' } });
+});
+
+test('an invite lasts a day', async () => {
+	const sam = await add('Sam');
+	const link = await invite(sam.id);
+	await cloudflare.skipAhead(23 * 60 * MINUTE);
+	expect((await call(link, 'GET /invite')).status).toBe(200);
+	await cloudflare.skipAhead(25 * 60 * MINUTE);
+	expect((await call(link, 'POST /join', { about: 'Phone' })).status).toBe(401);
+});
+
+test('only a leader can use what is for leaders', async () => {
+	const sam = await add('Sam');
+	const phone = await connect(sam.id);
+	const tablet = await connect(null);
+	const link = await invite(sam.id);
+	await cloudflare.install(await sha256('unused-key'));
+	expect((await call(phone, 'GET /group')).body).not.toHaveProperty('devices');
+
+	const before = await lead('GET /group');
+	const forLeaders: [string, object][] = [
+		['POST /people', { name: 'Eve', face: '0000', role: 'leader' }],
+		['POST /people/edit', { person: sam.id, name: 'Sam', face: '1234', role: 'leader' }],
+		['POST /people/pin', { person: before.you.id, pin: '1111' }],
+		['POST /invites', { person: before.you.id }],
+		['POST /devices/disconnect', { device: before.devices.at(-1)?.id }],
+	];
+	for (const [route, input] of forLeaders) {
+		for (const secret of [phone, tablet, link, 'unused-key']) expect([route, (await call(secret, route, input)).status]).toEqual([route, 403]);
+		for (const secret of ['made-up', undefined]) expect([route, (await call(secret, route, input)).status]).toEqual([route, 401]);
+	}
+	expect(await lead('GET /group')).toEqual(before);
+	for (const [route, input] of forLeaders) expect([route, (await call(dad, route, input)).status]).toEqual([route, 200]);
+});
+
+test('people tap their face on a shared device, which goes back to the faces after five quiet minutes', async () => {
+	const sam = await add('Sam');
+	const tablet = await connect(null);
+	expect((await call(tablet, 'GET /group')).body).toMatchObject({ is: 'faces', people: [{ name: 'Dad' }, { name: 'Sam' }] });
+	expect((await call(tablet, 'POST /tap', { person: sam.id })).body).toMatchObject({ is: 'person', isShared: true, you: { name: 'Sam' } });
+	expect((await call(tablet, 'POST /pin', { pin: '1111' })).status).toBe(403);
+	expect((await call(tablet, 'POST /leave')).body.is).toBe('faces');
+
+	await call(tablet, 'POST /tap', { person: sam.id });
+	await cloudflare.skipAhead(4 * MINUTE);
+	expect((await call(tablet, 'GET /group')).body.is).toBe('person');
+	await cloudflare.skipAhead(8 * MINUTE);
+	expect((await call(tablet, 'GET /group')).body.is).toBe('person');
+	await cloudflare.skipAhead(14 * MINUTE);
+	expect((await call(tablet, 'GET /group')).body.is).toBe('faces');
+});
+
+test('a leader needs a PIN on a shared device', async () => {
+	const tablet = await connect(null);
+	const { you } = await lead('GET /group');
+	expect(await call(tablet, 'POST /tap', { person: you.id })).toEqual({ status: 403, body: { problem: { is: 'needsPin' } } });
+	await lead('POST /pin', { pin: '2468' });
+	expect((await call(tablet, 'POST /tap', { person: you.id })).body).toEqual({ problem: { is: 'wrongPin' } });
+	expect((await call(tablet, 'POST /tap', { person: you.id, pin: '2468' })).body).toMatchObject({ you: { name: 'Dad' }, devices: [{}, {}] });
+	await lead('POST /pin', { pin: null });
+	expect((await call(tablet, 'GET /group')).body.is).toBe('faces');
+});
+
+test('a member who is open on a shared device does not become a leader there without a PIN', async () => {
+	const sam = await add('Sam');
+	const tablet = await connect(null);
+	await call(tablet, 'POST /tap', { person: sam.id });
+	await lead('POST /people/edit', { person: sam.id, name: 'Sam', face: '1234', role: 'leader' });
+	expect((await call(tablet, 'GET /group')).body.is).toBe('faces');
+});
+
+test('five wrong PINs make even the right one wait', async () => {
+	const sam = await add('Sam');
+	const tablet = await connect(null);
+	await lead('POST /people/pin', { person: sam.id, pin: '1357' });
+	const guess = (pin: string) => call(tablet, 'POST /tap', { person: sam.id, pin });
+	const many = await Promise.all(Array.from({ length: 5 }, () => guess('0000')));
+	expect(many.map(({ status }) => status).sort()).toEqual([403, 403, 403, 403, 429]);
+	expect((await guess('1357')).status).toBe(429);
+
+	await cloudflare.skipAhead(1.1 * MINUTE);
+	expect((await guess('0000')).status).toBe(429);
+	await cloudflare.skipAhead(2.3 * MINUTE);
+	expect((await guess('1357')).status).toBe(429);
+	await cloudflare.skipAhead(3.3 * MINUTE);
+	expect((await guess('1357')).status).toBe(200);
+});
+
+test('a leader can reset a PIN that is waiting', async () => {
+	const sam = await add('Sam');
+	const tablet = await connect(null);
+	await lead('POST /people/pin', { person: sam.id, pin: '1357' });
+	for (let i = 0; i < 5; i++) await call(tablet, 'POST /tap', { person: sam.id, pin: '0000' });
+	await lead('POST /people/pin', { person: sam.id, pin: '8642' });
+	expect((await call(tablet, 'POST /tap', { person: sam.id, pin: '1357' })).body.problem.is).toBe('wrongPin');
+	expect((await call(tablet, 'POST /tap', { person: sam.id, pin: '8642' })).status).toBe(200);
+});
+
+test('a disconnected device is out at once', async () => {
+	const sam = await add('Sam');
+	const phone = await connect(sam.id);
+	const { devices } = await lead('GET /group');
+	const device = devices.find(({ person }) => person === sam.id)?.id;
+	expect((await lead('POST /devices/disconnect', { device })).devices).toHaveLength(1);
+	expect((await call(phone, 'GET /group')).status).toBe(401);
+});
+
+test('a group always keeps a leader', async () => {
+	const { you } = await lead('GET /group');
+	const stepDown = { person: you.id, name: 'Dad', face: '0000', role: 'member' };
+	expect((await call(dad, 'POST /people/edit', stepDown)).body).toEqual({ problem: { is: 'lastLeader' } });
+	await add('Mom', 'leader');
+	const after = (await call(dad, 'POST /people/edit', stepDown)).body;
+	expect(after).toMatchObject({ you: { role: 'member' } });
+	expect(after).not.toHaveProperty('devices');
+});
+
+test('names, faces, roles and PINs are checked', async () => {
+	for (const wrong of [{ name: ' ' }, { name: 'x'.repeat(31) }, { name: 5 }, { face: '12' }, { role: 'owner' }]) {
+		expect((await call(dad, 'POST /people', { name: 'Sam', face: '1234', role: 'member', ...wrong })).status).toBe(400);
+	}
+	expect((await call(dad, 'POST /pin', { pin: '123' })).status).toBe(400);
+	expect((await call(dad, 'POST /invites', { person: 'nobody' })).status).toBe(400);
+	expect((await lead('GET /group')).people).toHaveLength(1);
+});

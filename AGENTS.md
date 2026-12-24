@@ -17,6 +17,7 @@
   - Every change shows the whole group again to every open page, and the free plan limits how many rows are read a day. Never read all of a table that keeps growing. Keep a total or a short list as things happen.
   - Hash first, and then check and save without an `await` between them. That is what keeps two requests at once from both winning.
 - `installer/` is the Worker that puts it there. Cloudflare's API refuses calls from web pages, so the page can't do it alone. Never store or log the token it is given.
+- `tools/publishInstaller.ts` puts the installer in Chored's Cloudflare account. Publish it before a page that expects a new `ABILITY`, or leaders are offered an update that changes nothing.
 - `shared/` is what they send each other.
 - `test/fakeCloudflare.ts` runs the real installer and the real group Worker in Cloudflare's local runtime.
 

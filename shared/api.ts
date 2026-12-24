@@ -200,8 +200,8 @@ export interface PersonView {
 	lead?: LeaderView;
 }
 
-/** Goes up when the page starts to need something that older group Workers don't do. */
-export const ABILITY = 6;
+/** What this version of the group Worker can do. It goes up with every change that the page can notice. */
+export const ABILITY = 7;
 
 /** What a group shows whoever is asking. A later view has a higher `version`. */
 export type GroupView = { ability: number; version: number } & (

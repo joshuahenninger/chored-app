@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { ABILITY, type GroupProblem, type GroupView, type InviteView, type LeaderView } from '../shared/api.ts';
 import { newSecret, sha256 } from '../shared/secrets.ts';
 import { Coins } from './coins.ts';
+import { exportAll } from './export.ts';
 import { Fun } from './fun.ts';
 import { History } from './history.ts';
 import { type Input, orNull, readAbout, readAmount, readData, readExtras, readFace, readGoal, readId, readItem, readName, readNote, readPin, readPrice, readRole, readSettings, readTask, readTemplate, readTimeZone, readTitle } from './input.ts';
@@ -104,11 +105,17 @@ const ROUTES: Record<string, Route> = {
 	'POST /tickets/decline': leader((group, input, by) => group.store.decline(ticketId(input), by.id)),
 	'POST /tickets/refund': leader((group, input, by) => group.store.refund(ticketId(input), by.id)),
 	'POST /coins': leader((group, input, by) => group.adjustCoins(readId(input, 'person'), readAmount(input), readNote(input), by.id)),
+	'GET /export': leader((group) => group.everything()),
 	'POST /people': leader((group, input, by) => void group.addPerson(input, by.id)),
 	'POST /people/edit': leader((group, input, by) => group.editPerson(input, by.id)),
 	'POST /people/remove': leader((group, input, by) => group.removePerson(readId(input, 'person'), by.id)),
 	'POST /people/pin': leader((group, input, by) => group.setPin(readId(input, 'person'), input, by.id)),
 	'POST /invites': leader((group, input, by) => group.invite(input, by.id)),
+	// For moving to the home screen, where a phone may not know the group yet.
+	'POST /invites/mine': only('person', (group, { device, person }) => {
+		if (!device.person) throw new Refusal({ is: 'notAllowed' });
+		return group.invite({ person: person.id }, person.id);
+	}),
 	'POST /devices/disconnect': leader((group, input, by) => group.disconnect(readId(input, 'device'), by.id)),
 	'POST /settings': leader((group, input, by) => group.saveSettings(input, by.id)),
 	'POST /extras': leader((group, input, by) => group.fun.saveExtras(readExtras(input), by.id)),
@@ -141,7 +148,6 @@ export class Group extends DurableObject<Env> {
 	readonly fun = new Fun(this.ctx.storage.sql, this.records, this.history, this.coins, () => this.timeZone());
 	readonly tasks = new Tasks(this.ctx.storage.sql, this.records, this.history, this.coins, this.fun);
 	readonly templates = new Templates(this.ctx.storage.sql, this.tasks, this.history, () => this.timeZone());
-
 	readonly store = new Store(this.ctx.storage.sql, this.coins, this.history, () => this.timeZone());
 
 	override async fetch(request: Request): Promise<Response> {
@@ -366,6 +372,10 @@ export class Group extends DurableObject<Env> {
 	known<Details extends { reserved: string | null }>(details: Details): Details {
 		if (details.reserved) this.records.person(details.reserved);
 		return details;
+	}
+
+	everything(): object {
+		return exportAll(this.ctx.storage.sql);
 	}
 
 	/** Gives a person coins, or takes some. Nobody can end up below zero. */

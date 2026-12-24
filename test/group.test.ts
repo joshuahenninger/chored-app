@@ -24,7 +24,7 @@ test('the leader key makes one leader and then stops working', async () => {
 
 test('one leader key used many times at once makes one leader', async () => {
 	await cloudflare.install(await sha256('again'));
-	const claims = await Promise.all(['A', 'B', 'C', 'D'].map((name) => call('again', 'POST /claim', { name, face: '0000', about: 'x', timeZone: 'UTC' })));
+	const claims = await Promise.all(['A', 'B', 'C', 'D'].map((name) => call('again', 'POST /claim', { name, face: '0🦊', about: 'x', timeZone: 'UTC' })));
 	expect(claims.map(({ status }) => status).sort()).toEqual([200, 401, 401, 401]);
 	expect((await lead('GET /group')).people).toHaveLength(2);
 });
@@ -69,7 +69,7 @@ test('only a leader can use what is for leaders', async () => {
 	await cloudflare.install(await sha256('unused-key'));
 	expect((await call(phone, 'GET /group')).body).not.toHaveProperty('lead');
 
-	const { tasks } = await lead('POST /tasks', { title: 'Dishes', note: null, reward: 5, checked: true, due: null, minutes: null, reserved: null });
+	const { tasks } = await lead('POST /tasks', { title: 'Dishes', icon: null, note: null, reward: 5, checked: true, due: null, minutes: null, reserved: null });
 	const task = tasks[0]?.id;
 	const before = await lead('GET /group');
 	const forLeaders: [string, object][] = [
@@ -80,8 +80,8 @@ test('only a leader can use what is for leaders', async () => {
 		['POST /tasks/assign', { task, person: sam.id }],
 		['POST /tasks/assign', { task, person: null }],
 		['POST /tasks/remove', { task }],
-		['POST /people', { name: 'Eve', face: '0000', role: 'leader' }],
-		['POST /people/edit', { person: sam.id, name: 'Sam', face: '1234', role: 'leader' }],
+		['POST /people', { name: 'Eve', face: '0🦊', role: 'leader' }],
+		['POST /people/edit', { person: sam.id, name: 'Sam', face: '1🐸', role: 'leader' }],
 		['POST /people/pin', { person: before.you.id, pin: '1111' }],
 		['POST /invites', { person: before.you.id }],
 		['POST /people/remove', { person: sam.id }],
@@ -127,7 +127,7 @@ test('a member who is open on a shared device does not become a leader there wit
 	const sam = await add('Sam');
 	const tablet = await connect(null);
 	await call(tablet, 'POST /tap', { person: sam.id });
-	await lead('POST /people/edit', { person: sam.id, name: 'Sam', face: '1234', role: 'leader' });
+	await lead('POST /people/edit', { person: sam.id, name: 'Sam', face: '1🐸', role: 'leader' });
 	expect((await call(tablet, 'GET /group')).body.is).toBe('faces');
 });
 
@@ -169,7 +169,7 @@ test('a disconnected device is out at once', async () => {
 
 test('a group always keeps a leader', async () => {
 	const { you } = await lead('GET /group');
-	const stepDown = { person: you.id, name: 'Dad', face: '0000', role: 'member' };
+	const stepDown = { person: you.id, name: 'Dad', face: '0🦊', role: 'member' };
 	expect((await call(dad, 'POST /people/edit', stepDown)).body).toEqual({ problem: { is: 'lastLeader' } });
 	await add('Mom', 'leader');
 	const after = (await call(dad, 'POST /people/edit', stepDown)).body;
@@ -178,8 +178,8 @@ test('a group always keeps a leader', async () => {
 });
 
 test('names, faces, roles and PINs are checked', async () => {
-	for (const wrong of [{ name: ' ' }, { name: 'x'.repeat(31) }, { name: 5 }, { face: '12' }, { role: 'owner' }]) {
-		expect((await call(dad, 'POST /people', { name: 'Sam', face: '1234', role: 'member', ...wrong })).status).toBe(400);
+	for (const wrong of [{ name: ' ' }, { name: 'x'.repeat(31) }, { name: 5 }, { face: '1' }, { face: '1234' }, { face: '🦊' }, { role: 'owner' }]) {
+		expect((await call(dad, 'POST /people', { name: 'Sam', face: '1🐸', role: 'member', ...wrong })).status).toBe(400);
 	}
 	expect((await call(dad, 'POST /pin', { pin: '123' })).status).toBe(400);
 	expect((await call(dad, 'POST /invites', { person: 'nobody' })).status).toBe(400);
@@ -190,7 +190,7 @@ test('removing a person disconnects them and frees what they had', async () => {
 	const sam = await add('Sam');
 	const phone = await connect(sam.id);
 	const link = await invite(sam.id);
-	const { tasks } = await lead('POST /tasks', { title: 'Dishes', note: null, reward: 5, checked: true, due: null, minutes: null, reserved: sam.id });
+	const { tasks } = await lead('POST /tasks', { title: 'Dishes', icon: null, note: null, reward: 5, checked: true, due: null, minutes: null, reserved: sam.id });
 	await call(phone, 'POST /tasks/claim', { task: tasks[0]?.id });
 	const after = await lead('POST /people/remove', { person: sam.id });
 	expect(after.people.map(({ name }) => name)).toEqual(['Dad']);

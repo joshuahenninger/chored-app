@@ -1,4 +1,6 @@
-import type { GroupSettings, Role, Schedule, Settings, Template } from '../shared/api.ts';
+import { firstEmoji } from '../shared/emoji.ts';
+import type { GroupSettings, Role, Schedule, Settings, StoreItem, Template } from '../shared/api.ts';
+import { isPhoto } from './pictures.ts';
 import { Refusal } from './refusal.ts';
 import { isTimeZone } from './schedule.ts';
 
@@ -30,13 +32,25 @@ export function orNull<Value>(input: Input, field: string, readValue: () => Valu
 }
 
 export const readName = (input: Input) => read(input, 'name', /^.{1,30}$/u);
-export const readFace = (input: Input) => read(input, 'face', /^\d{4}$/);
+const isPicture = (value: string) => isPhoto(value) || (value !== '' && firstEmoji(value) === value);
+
+export function readFace(input: Input): string {
+	const face = read(input, 'face', /^\d/);
+	if (!isPicture(face.slice(1))) throw new Refusal({ is: 'input' });
+	return face;
+}
 export const readRole = (input: Input) => read(input, 'role', /^(leader|member)$/) as Role;
 export const readPin = (input: Input) => read(input, 'pin', /^\d{4}$/);
 export const readAbout = (input: Input) => read(input, 'about', /^.{1,60}$/u);
 export const readId = (input: Input, field: string) => read(input, field, /^[\w-]{1,64}$/);
 export const readTitle = (input: Input) => read(input, 'title', /^.{1,80}$/u);
 export const readNote = (input: Input) => orNull(input, 'note', () => read(input, 'note', /^[^]{1,500}$/u));
+const readIcon = (input: Input) =>
+	orNull(input, 'icon', () => {
+		const icon = read(input, 'icon', /./);
+		if (!isPicture(icon)) throw new Refusal({ is: 'input' });
+		return icon;
+	});
 const readRules = (input: Input): Settings => ({ checked: readYesNo(input, 'checked'), reward: readWhole(input, 'reward', MOST_COINS) });
 
 export const readSettings = (input: Input): GroupSettings => ({ ...readRules(input), timeZone: readTimeZone(input) });
@@ -52,6 +66,7 @@ function readTime(input: Input, field: string): number {
 
 export interface TaskDetails extends Settings {
 	title: string;
+	icon: string | null;
 	note: string | null;
 	due: number | null;
 	minutes: number | null;
@@ -61,12 +76,44 @@ export interface TaskDetails extends Settings {
 export function readTask(input: Input): TaskDetails {
 	return {
 		title: readTitle(input),
+		icon: readIcon(input),
 		note: readNote(input),
 		...readRules(input),
 		due: orNull(input, 'due', () => readTime(input, 'due')),
 		minutes: orNull(input, 'minutes', () => readWhole(input, 'minutes', WEEK_OF_MINUTES)),
 		reserved: orNull(input, 'reserved', () => readId(input, 'reserved')),
 	};
+}
+
+export type ItemDetails = Omit<StoreItem, 'id' | 'bought'>;
+
+const readCount = (input: Input, field: string, least: number) =>
+	orNull(input, field, () => {
+		const count = readWhole(input, field, 1000);
+		if (count < least) throw new Refusal({ is: 'input' });
+		return count;
+	});
+
+export const readPrice = (input: Input) => readWhole(input, 'price', MOST_COINS);
+
+export function readItem(input: Input): ItemDetails {
+	return { title: readTitle(input), icon: readIcon(input), note: readNote(input), price: readPrice(input), stock: readCount(input, 'stock', 0), weekly: readCount(input, 'weekly', 1) };
+}
+
+/** Coins to give, or to take when it is below zero. */
+export function readAmount(input: Input): number {
+	const amount = input.amount;
+	if (typeof amount !== 'number' || !Number.isInteger(amount) || amount === 0 || Math.abs(amount) > MOST_COINS) throw new Refusal({ is: 'input' });
+	return amount;
+}
+
+/** Reads bytes that were sent as base64. */
+export function readData(input: Input): Uint8Array {
+	try {
+		return Uint8Array.from(atob(read(input, 'data', /^[\w+/=]{1,200000}$/)), (character) => character.charCodeAt(0));
+	} catch {
+		throw new Refusal({ is: 'input' });
+	}
 }
 
 export function readTimeZone(input: Input): string {

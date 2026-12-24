@@ -3,11 +3,13 @@ import type { History } from './history.ts';
 import type { TemplateDetails } from './input.ts';
 import { Refusal } from './refusal.ts';
 import { firstTurn, nextTurn, type Turn } from './schedule.ts';
+import { addColumns } from './tables.ts';
 import type { Tasks } from './tasks.ts';
 
 type TemplateRow = {
 	id: string;
 	title: string;
+	icon: string | null;
 	note: string | null;
 	reward: number;
 	checked: number;
@@ -42,11 +44,12 @@ export class Templates {
 		this.history = history;
 		this.zone = zone;
 		sql.exec(TABLES);
+		addColumns(sql, 'templates', { icon: 'TEXT' });
 	}
 
 	list(): Template[] {
-		return this.rows().map(({ id, title, note, reward, checked, minutes, reserved, schedule, missed, next }) => {
-			return { id, title, note, reward, checked: checked === 1, minutes, reserved, schedule: JSON.parse(schedule), missed, next: new Date(next).toISOString() };
+		return this.rows().map(({ id, title, icon, note, reward, checked, minutes, reserved, schedule, missed, next }) => {
+			return { id, title, icon, note, reward, checked: checked === 1, minutes, reserved, schedule: JSON.parse(schedule), missed, next: new Date(next).toISOString() };
 		});
 	}
 
@@ -84,7 +87,7 @@ export class Templates {
 		const now = Date.now();
 		const ready = this.rows().filter(({ next }) => next <= now);
 		for (const template of ready) {
-			const { id, title, note, reward, minutes, missed } = template;
+			const { id, title, icon, note, reward, minutes, missed } = template;
 			const schedule: Schedule = JSON.parse(template.schedule);
 			const turns: Turn[] = [];
 			let turn: Turn = { at: template.next, due: template.next_due };
@@ -94,7 +97,7 @@ export class Templates {
 			}
 			if (missed === 'replace') this.tasks.miss(id);
 			for (const { at, due } of missed === 'replace' ? turns.slice(-1) : turns) {
-				this.tasks.addScheduled(id, at, { title, note, reward, checked: template.checked === 1, minutes, reserved: template.reserved, due });
+				this.tasks.addScheduled(id, at, { title, icon, note, reward, checked: template.checked === 1, minutes, reserved: template.reserved, due });
 			}
 			this.setNext(id, turn);
 		}
@@ -120,12 +123,12 @@ export class Templates {
 		this.sql.exec('UPDATE templates SET next = ?, next_due = ? WHERE id = ?', at, due, id);
 	}
 
-	private save(id: string, { title, note, reward, checked, minutes, reserved, schedule, missed }: TemplateDetails, { at, due }: Turn): void {
+	private save(id: string, { title, icon, note, reward, checked, minutes, reserved, schedule, missed }: TemplateDetails, { at, due }: Turn): void {
 		this.sql.exec(
-			`INSERT INTO templates VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (id) DO UPDATE SET title = excluded.title, note = excluded.note, reward = excluded.reward, checked = excluded.checked,
+			`INSERT INTO templates (id, title, icon, note, reward, checked, minutes, reserved, schedule, missed, next, next_due, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (id) DO UPDATE SET title = excluded.title, icon = excluded.icon, note = excluded.note, reward = excluded.reward, checked = excluded.checked,
 			minutes = excluded.minutes, reserved = excluded.reserved, schedule = excluded.schedule, missed = excluded.missed, next = excluded.next, next_due = excluded.next_due`,
-			...[id, title, note, reward, checked ? 1 : 0, minutes, reserved, JSON.stringify(schedule), missed, at, due, Date.now()],
+			...[id, title, icon, note, reward, checked ? 1 : 0, minutes, reserved, JSON.stringify(schedule), missed, at, due, Date.now()],
 		);
 	}
 }

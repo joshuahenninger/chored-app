@@ -17,7 +17,7 @@ beforeEach(async () => {
 afterEach(() => family.cloudflare.stop());
 
 const EVERY_DAY: Schedule = { is: 'week', days: [0, 1, 2, 3, 4, 5, 6], every: 1, from: '2026-01-01', at: '00:00', due: null };
-const DISHES = { title: 'Dishes', note: null, reward: 5, checked: false, minutes: null, reserved: null, schedule: EVERY_DAY, missed: 'replace' };
+const DISHES = { title: 'Dishes', icon: '🍽️', note: null, reward: 5, checked: false, minutes: null, reserved: null, schedule: EVERY_DAY, missed: 'replace' };
 
 const call = (secret: string, route: string, input?: object) => family.call(secret, route, input);
 const now = () => family.lead('GET /group');
@@ -34,7 +34,7 @@ test('a repeating task shows up today, and replaces an unclaimed one the next da
 	const tomorrow = await now();
 	expect(tomorrow.tasks).toHaveLength(1);
 	expect(tomorrow.tasks[0]?.id).not.toBe(today.tasks[0]?.id);
-	expect(await history()).toMatchObject([{ title: 'Dishes', isMissed: true, person: null, earned: 0 }]);
+	expect(await history()).toMatchObject([{ title: 'Dishes', is: 'missed', icon: '🍽️', person: null, amount: 0 }]);
 	expect(await history(phone)).toEqual([]);
 	expect(tomorrow.coins).toBe(0);
 });
@@ -109,10 +109,10 @@ test('history keeps who did what, when, and for how much, as it was then', async
 	const doneAt = Date.now() + HOUR;
 	await family.cloudflare.skipAhead(5 * HOUR);
 	await family.lead('POST /tasks/approve', { task });
-	await family.lead('POST /people/edit', { person: sam.id, name: 'Samuel', face: '1234', role: 'member' });
+	await family.lead('POST /people/edit', { person: sam.id, name: 'Samuel', face: '1🐸', role: 'member' });
 
 	const [entry] = await history();
-	expect(entry).toMatchObject({ title: 'Dishes', person: 'Sam', earned: 8, approvedBy: 'Dad', isMissed: false });
+	expect(entry).toMatchObject({ title: 'Dishes', person: 'Sam', amount: 8, by: 'Dad', is: 'paid' });
 	expect(Math.abs(Date.parse(entry?.at ?? '') - doneAt)).toBeLessThan(10_000);
 	expect(await history(phone)).toEqual([entry]);
 
@@ -130,6 +130,6 @@ test('a member sees only their own history, and it comes a page at a time', asyn
 	expect(await history(alex)).toEqual([]);
 	const newest = await history(phone);
 	expect(newest).toHaveLength(50);
-	expect(newest[0]).toMatchObject({ title: 'Task 51', approvedBy: null });
+	expect(newest[0]).toMatchObject({ title: 'Task 51', by: null });
 	expect((await history(phone, `?before=${newest.at(-1)?.id}`)).map(({ title }) => title)).toEqual(['Task 1', 'Task 0']);
 });

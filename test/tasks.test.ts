@@ -18,7 +18,7 @@ beforeEach(async () => {
 });
 afterEach(() => family.cloudflare.stop());
 
-const DISHES = { title: 'Dishes', note: null, reward: 5, checked: true, due: null, minutes: null, reserved: null };
+const DISHES = { title: 'Dishes', icon: null, note: null, reward: 5, checked: true, due: null, minutes: null, reserved: null };
 
 async function add(details: Partial<Task> = {}): Promise<string> {
 	const { tasks } = await family.lead('POST /tasks', { ...DISHES, ...details });
@@ -132,8 +132,8 @@ test('a claimed task cannot be changed or removed', async () => {
 test('names bring back how they were last set up', async () => {
 	await add({ reward: 5 });
 	await family.cloudflare.skipAhead(MINUTE);
-	await add({ title: 'dishes', note: 'Pans too', reward: 8, minutes: 30 });
-	expect((await family.lead('GET /group')).lead.remembered).toEqual([{ title: 'dishes', note: 'Pans too', reward: 8, checked: true, minutes: 30, reserved: null }]);
+	await add({ title: 'dishes', icon: '🍽️', note: 'Pans too', reward: 8, minutes: 30 });
+	expect((await family.lead('GET /group')).lead.remembered).toEqual([{ title: 'dishes', icon: '🍽️', note: 'Pans too', reward: 8, checked: true, minutes: 30, reserved: null }]);
 });
 
 test('live pages get every change, and a disconnected one is told', async () => {
@@ -152,7 +152,7 @@ test('live pages get every change, and a disconnected one is told', async () => 
 });
 
 test('task details are checked', async () => {
-	for (const wrong of [{ title: '' }, { reward: -1 }, { reward: 1.5 }, { reward: '5' }, { due: 'soon' }, { minutes: 99_999 }, { reserved: 'nobody' }, { checked: 'yes' }]) {
+	for (const wrong of [{ title: '' }, { icon: 'x' }, { icon: '🍽️🍽️' }, { reward: -1 }, { reward: 1.5 }, { reward: '5' }, { due: 'soon' }, { minutes: 99_999 }, { reserved: 'nobody' }, { checked: 'yes' }]) {
 		expect([wrong, (await call(family.dad, 'POST /tasks', { ...DISHES, ...wrong })).status]).toEqual([wrong, 400]);
 	}
 	expect((await family.lead('GET /group')).tasks).toEqual([]);

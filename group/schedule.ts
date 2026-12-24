@@ -54,6 +54,12 @@ const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.
 
 const weekOf = (day: number) => Math.floor((day / DAY - new Date(day).getUTCDay()) / 7);
 
+/** When the week began, on Sunday at midnight. */
+export function weekStart(now: number, zone: string): number {
+	const today = Math.floor(wallClock(now, zone) / DAY) * DAY;
+	return momentOf(today - new Date(today).getUTCDay() * DAY, zone);
+}
+
 /** Whether a day, given as its midnight in UTC, is one of the schedule's. */
 function hasTurn(schedule: Schedule, day: number): boolean {
 	const date = new Date(day);

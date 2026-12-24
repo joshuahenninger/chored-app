@@ -26,7 +26,17 @@ export type Happening =
 	| 'invite made'
 	| 'device connected'
 	| 'device disconnected'
-	| 'settings changed';
+	| 'settings changed'
+	| 'item added'
+	| 'item edited'
+	| 'item deleted'
+	| 'ticket bought'
+	| 'ticket used'
+	| 'ticket declined'
+	| 'ticket given'
+	| 'ticket refunded'
+	| 'coins given'
+	| 'coins taken';
 
 export interface Happened {
 	what: Happening;
@@ -34,9 +44,9 @@ export interface Happened {
 	by: string | null;
 	/** Whom it is about. */
 	person?: string | null;
-	/** The id of the task, template or device it is about. */
+	/** The id of the task, template, device, item or ticket it is about. */
 	about?: string;
-	/** The coins it paid. */
+	/** The coins it gave the person. It is below zero when it took some. */
 	amount?: number;
 	/** How things were at that moment. */
 	details?: object;
@@ -55,6 +65,18 @@ const TABLES = `
 `;
 
 const PAGE = 50;
+
+/** What people see in their history. A missed task shows only to leaders. */
+const SHOWN: Partial<Record<Happening, HistoryEntry['is']>> = {
+	'task paid': 'paid',
+	'task missed': 'missed',
+	'ticket bought': 'bought',
+	'ticket given': 'given',
+	'ticket refunded': 'refunded',
+	'coins given': 'adjusted',
+	'coins taken': 'adjusted',
+};
+const SHOWN_NAMES = Object.keys(SHOWN).map((what) => `'${what}'`).join(', ');
 
 /**
  * What happened in the group, in order. Entries are never changed or deleted. Each one copies the names
@@ -76,25 +98,26 @@ export class History {
 		);
 	}
 
-	/** Tasks that were paid, newest first. A person sees their own. With no person, it is everyone's, and tasks that were missed. */
-	finished(person: string | null, before: number): HistoryEntry[] {
+	/** What people see, newest first. A person sees their own. With no person, it is everyone's. */
+	shown(person: string | null, before: number): HistoryEntry[] {
 		return this.sql
 			.exec<HistoryRow>(
-				`SELECT * FROM history WHERE id < ? AND (what = 'task paid' OR (what = 'task missed' AND ? IS NULL)) AND (? IS NULL OR person = ?)
+				`SELECT * FROM history WHERE id < ? AND what IN (${SHOWN_NAMES}) AND (? IS NULL OR (person = ? AND what != 'task missed'))
 				ORDER BY id DESC LIMIT ${PAGE}`,
-				...[before, person, person, person],
+				...[before, person, person],
 			)
 			.toArray()
 			.map(({ id, at, what, by_id, by_name, person, person_name, amount, details }) => {
-				const { title, doneAt }: { title: string; doneAt?: string } = JSON.parse(details);
+				const { title, note, icon, doneAt }: { title?: string; note?: string | null; icon?: string | null; doneAt?: string } = JSON.parse(details);
 				return {
 					id,
 					at: doneAt ?? new Date(at).toISOString(),
-					title,
-					isMissed: what === 'task missed',
+					is: SHOWN[what] ?? 'adjusted',
+					title: title ?? note ?? null,
+					icon: icon ?? null,
 					person: person_name,
-					approvedBy: by_id === person ? null : by_name,
-					earned: amount ?? 0,
+					by: by_id === person ? null : by_name,
+					amount: amount ?? 0,
 				};
 			});
 	}

@@ -40,6 +40,9 @@ const TABLES = `
 	CREATE TABLE IF NOT EXISTS invites (secret TEXT PRIMARY KEY, person TEXT, expires INTEGER NOT NULL);
 `;
 
+/** What a face from before emoji turns into. Such a face was four digits, and the first one was already its color. */
+const FIRST_EMOJI = ['🦊', '🐼', '🦁', '🐸', '🐙', '🦄', '🐯', '🐨', '🦉', '🐶'];
+
 const HOUR = 3_600_000;
 
 /** The group's tables. Secrets and PINs come in already hashed. */
@@ -50,6 +53,9 @@ export class Records {
 		this.sql = sql;
 		sql.exec(TABLES);
 		addColumns(sql, 'people', { removed: 'INTEGER' });
+		for (const { id, face } of sql.exec<PersonRow>("SELECT * FROM people WHERE face GLOB '[0-9][0-9][0-9][0-9]'").toArray()) {
+			sql.exec('UPDATE people SET face = ? WHERE id = ?', `${face[0]}${FIRST_EMOJI[Number(face[1])]}`, id);
+		}
 		sql.exec("INSERT OR IGNORE INTO facts VALUES ('created', ?)", new Date().toISOString());
 	}
 

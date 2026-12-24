@@ -1,10 +1,13 @@
 import { DurableObject } from 'cloudflare:workers';
 import { ABILITY, type GroupProblem, type GroupView, type InviteView, type LeaderView } from '../shared/api.ts';
 import { newSecret, sha256 } from '../shared/secrets.ts';
+import { Coins } from './coins.ts';
 import { History } from './history.ts';
-import { type Input, orNull, readAbout, readFace, readId, readName, readNote, readPin, readRole, readSettings, readTask, readTemplate, readTimeZone, readTitle } from './input.ts';
+import { type Input, orNull, readAbout, readAmount, readData, readFace, readId, readItem, readName, readNote, readPin, readPrice, readRole, readSettings, readTask, readTemplate, readTimeZone, readTitle } from './input.ts';
+import { Pictures } from './pictures.ts';
 import { type DeviceRow, type PersonRow, Records, showPerson } from './records.ts';
 import { Refusal } from './refusal.ts';
+import { Store } from './store.ts';
 import { Tasks } from './tasks.ts';
 import { Templates } from './templates.ts';
 
@@ -37,6 +40,9 @@ const STATUS: Record<GroupProblem['is'], number> = {
 	lastLeader: 409,
 	taken: 409,
 	changed: 409,
+	coins: 409,
+	soldOut: 409,
+	weekLimit: 409,
 	pinWait: 429,
 };
 
@@ -67,6 +73,8 @@ function leader(run: (group: Group, input: Input, person: PersonRow) => unknown)
 
 const taskId = (input: Input) => readId(input, 'task');
 const templateId = (input: Input) => readId(input, 'template');
+const itemId = (input: Input) => readId(input, 'item');
+const ticketId = (input: Input) => readId(input, 'ticket');
 
 const ROUTES: Record<string, Route> = {
 	'GET /group': () => undefined,
@@ -80,7 +88,21 @@ const ROUTES: Record<string, Route> = {
 		if (!device.person) throw new Refusal({ is: 'notAllowed' });
 		return group.setPin(person.id, input, person.id);
 	}),
-	'GET /history': only('person', (group, { person }, { before }) => group.history.finished(person.role === 'leader' ? null : person.id, Number(before ?? Number.MAX_SAFE_INTEGER))),
+	'GET /history': only('person', (group, { person }, { before }) => group.history.shown(person.role === 'leader' ? null : person.id, Number(before ?? Number.MAX_SAFE_INTEGER))),
+	'POST /pictures': (group, caller, input) => {
+		// A new group's first leader chooses a face before they are in it.
+		if (caller.is !== 'setup' && !(caller.is === 'person' && caller.person.role === 'leader')) throw new Refusal({ is: 'notAllowed' });
+		return { picture: group.pictures.add(readData(input)) };
+	},
+	'POST /items': leader((group, input, by) => group.store.add(readItem(input), by.id)),
+	'POST /items/edit': leader((group, input, by) => group.store.edit(itemId(input), readItem(input), by.id)),
+	'POST /items/remove': leader((group, input, by) => group.store.remove(itemId(input), by.id)),
+	'POST /items/buy': only('person', (group, { person }, input) => group.store.buy(itemId(input), readPrice(input), person.id)),
+	'POST /tickets/use': only('person', (group, { person }, input) => group.store.use(ticketId(input), person)),
+	'POST /tickets/give': leader((group, input, by) => group.store.give(ticketId(input), by.id)),
+	'POST /tickets/decline': leader((group, input, by) => group.store.decline(ticketId(input), by.id)),
+	'POST /tickets/refund': leader((group, input, by) => group.store.refund(ticketId(input), by.id)),
+	'POST /coins': leader((group, input, by) => group.adjustCoins(readId(input, 'person'), readAmount(input), readNote(input), by.id)),
 	'POST /people': leader((group, input, by) => void group.addPerson(input, by.id)),
 	'POST /people/edit': leader((group, input, by) => group.editPerson(input, by.id)),
 	'POST /people/remove': leader((group, input, by) => group.removePerson(readId(input, 'person'), by.id)),
@@ -110,11 +132,17 @@ const LIVE = 'chored';
 export class Group extends DurableObject<Env> {
 	readonly records = new Records(this.ctx.storage.sql);
 	readonly history = new History(this.ctx.storage.sql);
-	readonly tasks = new Tasks(this.ctx.storage.sql, this.records, this.history);
+	readonly pictures = new Pictures(this.ctx.storage.sql);
+	readonly coins = new Coins(this.ctx.storage.sql);
+	readonly tasks = new Tasks(this.ctx.storage.sql, this.records, this.history, this.coins);
 	readonly templates = new Templates(this.ctx.storage.sql, this.tasks, this.history, () => this.timeZone());
+
+	readonly store = new Store(this.ctx.storage.sql, this.coins, this.history, () => this.timeZone());
 
 	override async fetch(request: Request): Promise<Response> {
 		const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: { ...CORS, 'cache-control': 'no-store' } });
+		const [, photo] = request.method === 'GET' ? (/^\/pictures\/([\w-]+)$/.exec(new URL(request.url).pathname) ?? []) : [];
+		if (photo) return this.pictures.show(photo);
 		try {
 			// A browser can't add headers to a live connection, so its secret comes in the list of protocols.
 			const [, protocolSecret] = request.headers.get('sec-websocket-protocol')?.split(/, */) ?? [];
@@ -226,7 +254,9 @@ export class Group extends DurableObject<Env> {
 					isShared: !device.person,
 					people,
 					tasks: this.tasks.board(person),
-					coins: this.tasks.balance(person.id),
+					coins: this.coins.balance(person.id),
+					store: this.store.items(person.id),
+					tickets: this.store.tickets(person),
 				};
 				if (person.role !== 'leader') return view;
 				const lead: LeaderView = {
@@ -234,7 +264,7 @@ export class Group extends DurableObject<Env> {
 					settings: { ...this.tasks.settings(), timeZone: this.timeZone() },
 					remembered: this.tasks.remembered(),
 					templates: this.templates.list(),
-					coins: Object.fromEntries(people.map(({ id }) => [id, this.tasks.balance(id)])),
+					coins: Object.fromEntries(people.map(({ id }) => [id, this.coins.balance(id)])),
 				};
 				return { ...view, lead };
 			}
@@ -329,6 +359,12 @@ export class Group extends DurableObject<Env> {
 		return details;
 	}
 
+	/** Gives a person coins, or takes some. Nobody can end up below zero. */
+	adjustCoins(id: string, amount: number, note: string | null, by: string): void {
+		this.coins.add(this.records.person(id).id, amount, 'adjustment', crypto.randomUUID());
+		this.history.add({ what: amount > 0 ? 'coins given' : 'coins taken', by, person: id, amount, details: { note } });
+	}
+
 	saveSettings(input: Input, by: string): void {
 		const { checked, reward, timeZone } = readSettings(input);
 		const isMoved = timeZone !== this.timeZone();
@@ -340,13 +376,14 @@ export class Group extends DurableObject<Env> {
 	}
 
 	removePerson(id: string, by: string): void {
-		const { name } = this.records.person(id);
+		const { name, face } = this.records.person(id);
 		// Leaders can't remove themselves, so a group always has one.
 		if (id === by) throw new Refusal({ is: 'lastLeader' });
 		this.tasks.freeAllOf(id, by);
 		this.templates.freeAllOf(id);
 		this.records.removePerson(id);
-		this.history.add({ what: 'person removed', by, person: id, details: { name, coins: this.tasks.balance(id) } });
+		this.pictures.forgetFace(face);
+		this.history.add({ what: 'person removed', by, person: id, details: { name, coins: this.coins.balance(id) } });
 	}
 
 	async setPin(id: string, input: Input, by: string): Promise<void> {
@@ -362,6 +399,7 @@ export class Group extends DurableObject<Env> {
 		const [name, face, role] = [readName(input), readFace(input), readRole(input)];
 		if (before.role === 'leader' && role === 'member' && this.records.leaderCount() === 1) throw new Refusal({ is: 'lastLeader' });
 		this.records.editPerson(before.id, name, face, role);
+		if (face.slice(1) !== before.face.slice(1)) this.pictures.forgetFace(before.face);
 		// A face without a PIN may be open on a shared device, and must not become a leader there.
 		if (role !== before.role) this.records.endActing(before.id);
 		this.history.add({ what: 'person edited', by, person: before.id, details: { name, face, role, was: before.name } });

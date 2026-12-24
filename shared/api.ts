@@ -16,7 +16,7 @@ export type Role = 'leader' | 'member';
 export interface Person {
 	id: string;
 	name: string;
-	/** Four digits that pick the parts of a drawn face. */
+	/** A digit that picks the color, and then a picture. */
 	face: string;
 	role: Role;
 	hasPin: boolean;
@@ -45,6 +45,8 @@ export type TaskState =
 export interface Task {
 	id: string;
 	title: string;
+	/** A picture, which is an emoji or `pic:` and the id of a photo. */
+	icon: string | null;
 	note: string | null;
 	reward: number;
 	/** Whether a leader checks it before it pays. */
@@ -76,7 +78,7 @@ export type Schedule =
 	| { is: 'month'; day: number; at: string; due: string | null };
 
 /** A task as it was last set up, for filling in the next one. */
-export type RememberedTask = Pick<Task, 'title' | 'note' | 'reward' | 'checked' | 'minutes' | 'reserved'>;
+export type RememberedTask = Pick<Task, 'title' | 'icon' | 'note' | 'reward' | 'checked' | 'minutes' | 'reserved'>;
 
 /** A task that repeats. */
 export interface Template extends RememberedTask {
@@ -87,18 +89,50 @@ export interface Template extends RememberedTask {
 	next: string;
 }
 
-/** A task that someone was paid for, or that nobody did in time. */
+/** Something that leaders sell. */
+export interface StoreItem {
+	id: string;
+	title: string;
+	icon: string | null;
+	note: string | null;
+	price: number;
+	/** How many are left. Nothing, when it never runs out. */
+	stock: number | null;
+	/** How many each person can buy a week. */
+	weekly: number | null;
+	/** How many of those the person who is asking bought this week. */
+	bought: number;
+}
+
+/** Something that a person bought and hasn't been given yet. */
+export interface Ticket {
+	id: string;
+	person: string;
+	title: string;
+	icon: string | null;
+	note: string | null;
+	paid: number;
+	/** Whether they asked to use it, and a leader has to answer. */
+	isAsked: boolean;
+	/** Whether a leader said "not today" the last time. */
+	wasDeclined: boolean;
+}
+
+/** Something that moved coins or finished a task or a ticket. */
 export interface HistoryEntry {
 	id: number;
-	/** When it was finished, or taken off the board. */
+	/** For a task, when it was finished and not when it was checked. */
 	at: string;
-	title: string;
-	isMissed: boolean;
-	/** Who did it. For a missed one, whom it was for, if anyone. */
+	is: 'paid' | 'missed' | 'bought' | 'given' | 'refunded' | 'adjusted';
+	/** What it was. For coins that a leader gave or took, their reason. */
+	title: string | null;
+	icon: string | null;
+	/** Whose it was. For a missed task, whom it was for, if anyone. */
 	person: string | null;
-	/** The leader who checked it, if someone else did. */
-	approvedBy: string | null;
-	earned: number;
+	/** Who approved it, handed it over or changed it, if someone else did. */
+	by: string | null;
+	/** How many coins the person got. It is below zero when they spent some. */
+	amount: number;
 }
 
 /** What only a leader sees. */
@@ -120,11 +154,14 @@ export interface PersonView {
 	people: Person[];
 	tasks: Task[];
 	coins: number;
+	store: StoreItem[];
+	/** The person's own. For a leader, also everyone's that are waiting for one. */
+	tickets: Ticket[];
 	lead?: LeaderView;
 }
 
 /** Goes up when the page starts to need something that older group Workers don't do. */
-export const ABILITY = 4;
+export const ABILITY = 5;
 
 /** What a group shows whoever is asking. A later view has a higher `version`. */
 export type GroupView = { ability: number; version: number } & (
@@ -154,5 +191,10 @@ export type GroupProblem =
 	| { is: 'lastLeader' }
 	/** Someone else has the task. */
 	| { is: 'taken'; by: string }
-	/** The task isn't in a state that allows this anymore. */
+	/** They don't have enough coins. */
+	| { is: 'coins' }
+	| { is: 'soldOut' }
+	/** They bought as many as they can this week. */
+	| { is: 'weekLimit' }
+	/** The task, item or ticket isn't in a state that allows this anymore. */
 	| { is: 'changed' };

@@ -1,4 +1,5 @@
 import type { RememberedTask, Settings, Task, TaskState } from '../shared/api.ts';
+import type { Coins } from './coins.ts';
 import type { Happening, Happened, History } from './history.ts';
 import type { TaskDetails } from './input.ts';
 import type { PersonRow, Records } from './records.ts';
@@ -8,6 +9,7 @@ import { addColumns } from './tables.ts';
 type TaskRow = {
 	id: string;
 	title: string;
+	icon: string | null;
 	note: string | null;
 	reward: number;
 	checked: number;
@@ -37,30 +39,27 @@ const TABLES = `
 		done_at INTEGER, added INTEGER NOT NULL
 	);
 	CREATE INDEX IF NOT EXISTS tasks_by_state ON tasks (state);
-	CREATE TABLE IF NOT EXISTS coins (
-		id TEXT PRIMARY KEY, person TEXT NOT NULL, amount INTEGER NOT NULL, at INTEGER NOT NULL, why TEXT NOT NULL, source TEXT,
-		UNIQUE (why, source)
-	);
-	CREATE INDEX IF NOT EXISTS coins_by_person ON coins (person);
 `;
 
 const MINUTE = 60_000;
 
 /**
- * The board and the coins. Every change checks and saves without waiting, so two people can't both win.
+ * The board. Every change checks and saves without waiting, so two people can't both win.
  * `by` is always the id of whoever asked for the change.
  */
 export class Tasks {
 	private readonly sql: SqlStorage;
 	private readonly records: Records;
 	private readonly history: History;
+	private readonly coins: Coins;
 
-	constructor(sql: SqlStorage, records: Records, history: History) {
+	constructor(sql: SqlStorage, records: Records, history: History, coins: Coins) {
 		this.sql = sql;
 		this.records = records;
 		this.history = history;
+		this.coins = coins;
 		sql.exec(TABLES);
-		addColumns(sql, 'tasks', { template: 'TEXT', claimed_at: 'INTEGER' });
+		addColumns(sql, 'tasks', { template: 'TEXT', claimed_at: 'INTEGER', icon: 'TEXT' });
 	}
 
 	/** The tasks that a person sees. A suggestion shows only to leaders and to whoever made it. */
@@ -79,11 +78,7 @@ export class Tasks {
 		return this.sql
 			.exec<TaskRow & { latest: number }>("SELECT *, MAX(added) AS latest FROM tasks WHERE state != 'suggested' GROUP BY title COLLATE NOCASE ORDER BY latest DESC LIMIT 100")
 			.toArray()
-			.map(({ title, note, reward, checked, minutes, reserved }) => ({ title, note, reward, checked: checked === 1, minutes, reserved }));
-	}
-
-	balance(person: string): number {
-		return this.sql.exec<{ sum: number }>('SELECT COALESCE(SUM(amount), 0) AS sum FROM coins WHERE person = ?', person).one().sum;
+			.map(({ title, icon, note, reward, checked, minutes, reserved }) => ({ title, icon, note, reward, checked: checked === 1, minutes, reserved }));
 	}
 
 	settings(): Settings {
@@ -114,24 +109,24 @@ export class Tasks {
 
 	suggest(title: string, note: string | null, by: string): void {
 		const id = crypto.randomUUID();
-		this.insert(id, { title, note, ...this.settings(), due: null, minutes: null, reserved: null }, 'suggested', by, null);
+		this.insert(id, { title, icon: null, note, ...this.settings(), due: null, minutes: null, reserved: null }, 'suggested', by, null);
 		this.note('task suggested', this.find(id, 'suggested'), { by });
 	}
 
 	private insert(id: string, details: TaskDetails, state: TaskRow['state'], person: string | null, template: string | null): void {
-		const { title, note, reward, checked, due, minutes, reserved } = details;
+		const { title, icon, note, reward, checked, due, minutes, reserved } = details;
 		this.sql.exec(
-			'INSERT INTO tasks (id, title, note, reward, checked, due, minutes, reserved, state, person, template, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-			...[id, title, note, reward, checked ? 1 : 0, due, minutes, reserved, state, person, template, Date.now()],
+			'INSERT INTO tasks (id, title, icon, note, reward, checked, due, minutes, reserved, state, person, template, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+			...[id, title, icon, note, reward, checked ? 1 : 0, due, minutes, reserved, state, person, template, Date.now()],
 		);
 	}
 
 	/** Changes a task that nobody has claimed. A suggestion joins the board this way. */
-	edit(id: string, { title, note, reward, checked, due, minutes, reserved }: TaskDetails, by: string): void {
+	edit(id: string, { title, icon, note, reward, checked, due, minutes, reserved }: TaskDetails, by: string): void {
 		const before = this.find(id, 'open', 'suggested');
 		this.sql.exec(
-			"UPDATE tasks SET title = ?, note = ?, reward = ?, checked = ?, due = ?, minutes = ?, reserved = ?, state = 'open', person = NULL WHERE id = ?",
-			...[title, note, reward, checked ? 1 : 0, due, minutes, reserved, id],
+			"UPDATE tasks SET title = ?, icon = ?, note = ?, reward = ?, checked = ?, due = ?, minutes = ?, reserved = ?, state = 'open', person = NULL WHERE id = ?",
+			...[title, icon, note, reward, checked ? 1 : 0, due, minutes, reserved, id],
 		);
 		this.note(before.state === 'suggested' ? 'task added' : 'task edited', this.find(id, 'open'), { by, person: before.person });
 	}
@@ -228,25 +223,25 @@ export class Tasks {
 	}
 
 	private pay(task: TaskRow, by: string): void {
-		this.sql.exec("INSERT INTO coins VALUES (?, ?, ?, ?, 'task', ?)", crypto.randomUUID(), task.person, task.reward, Date.now(), task.id);
+		if (task.person) this.coins.add(task.person, task.reward, 'task', task.id);
 		this.sql.exec("UPDATE tasks SET state = 'paid' WHERE id = ?", task.id);
 		this.note('task paid', task, { by, amount: task.reward });
 	}
 
 	/** Records what happened to a task, with the task as it was. */
 	private note(what: Happening, task: TaskRow, happened: Omit<Happened, 'what' | 'about' | 'details'>, more: object = {}): void {
-		const { id, title, note, reward, checked, due, minutes, template, person, claimed_at, done_at } = task;
-		const details = { title, note, reward, checked: checked === 1, due: time(due), minutes, template, claimedAt: time(claimed_at), doneAt: time(done_at), ...more };
+		const { id, title, icon, note, reward, checked, due, minutes, template, person, claimed_at, done_at } = task;
+		const details = { title, icon, note, reward, checked: checked === 1, due: time(due), minutes, template, claimedAt: time(claimed_at), doneAt: time(done_at), ...more };
 		this.history.add({ what, about: id, person, ...happened, details });
 	}
 }
 
 const time = (at: number | null) => (at === null ? null : new Date(at).toISOString());
 
-function showTask({ id, title, note, reward, checked, due, minutes, reserved, state, person, until, sent_back }: TaskRow): Task {
+function showTask({ id, title, icon, note, reward, checked, due, minutes, reserved, state, person, until, sent_back }: TaskRow): Task {
 	const by = person ?? '';
 	let shown: TaskState = { is: 'open' };
 	if (state === 'claimed') shown = { is: 'claimed', by, until: time(until), sentBack: sent_back };
 	if (state === 'suggested' || state === 'done') shown = { is: state, by };
-	return { id, title, note, reward, checked: checked === 1, due: time(due), minutes, reserved, state: shown };
+	return { id, title, icon, note, reward, checked: checked === 1, due: time(due), minutes, reserved, state: shown };
 }

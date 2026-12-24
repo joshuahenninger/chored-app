@@ -19,7 +19,7 @@ export async function startFamily() {
 	}
 
 	await cloudflare.install(await sha256('leader-key'));
-	const dad: string = (await call('leader-key', 'POST /claim', { name: 'Dad', face: '0000', about: 'Laptop', timeZone: 'America/Denver' })).body.secret;
+	const dad: string = (await call('leader-key', 'POST /claim', { name: 'Dad', face: '0🦊', about: 'Laptop', timeZone: 'America/Denver' })).body.secret;
 	const lead = async (route: string, input?: object): Promise<Lead> => (await call(dad, route, input)).body;
 	const invite = async (person: string | null): Promise<string> => (await call(dad, 'POST /invites', { person })).body.invite;
 
@@ -31,7 +31,7 @@ export async function startFamily() {
 		lead,
 		invite,
 		async add(name: string, role = 'member'): Promise<Person> {
-			const { people } = await lead('POST /people', { name, face: '1234', role });
+			const { people } = await lead('POST /people', { name, face: '1🐸', role });
 			return people.at(-1) as Person;
 		},
 		/** Connects a device to a person, or a shared one to nobody, and returns its secret. */

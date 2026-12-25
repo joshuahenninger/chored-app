@@ -232,7 +232,7 @@ Run on December 23, 2026, against a new Cloudflare account.
 | Task scheduled a few seconds ahead | Appeared by itself |
 | Adding a task without the leader key | Refused |
 
-A page that opens a new address too early makes the router remember for up to 30 minutes that it doesn't exist. The page now checks Cloudflare's public DNS first. That DNS checks again each time it is asked, so asking early does no harm. The fix still needs a test with an address that has never existed.
+A page that opens a new address too early makes the router remember for up to 30 minutes that it doesn't exist. The page now checks Cloudflare's public DNS first. That DNS checks again each time it is asked, so asking early does no harm. On December 25, 2026, a group set up from chored.app in a brand-new account opened at an address that had never existed.
 
 ## Not in version 1
 
@@ -267,6 +267,5 @@ Each step ends with something to check before the next one starts.
 
 ## Open questions
 
-- Whether the home screen steps work on a real iPhone and a real Android phone
-- Whether adding a photo works from a real phone. It didn't in one app's built-in browser, and a phone can't open the test site directly.
+- Whether the home screen steps work on a real iPhone. They do on an Android phone.
 - Whether the approval screen reads well enough with one permission and a page of explanation before it

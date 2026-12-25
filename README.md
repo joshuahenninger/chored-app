@@ -4,7 +4,7 @@ Chored is a web app that makes doing tasks fun. People in a group claim tasks fr
 
 Each group's data lives in its leader's own free Cloudflare account. The people who make Chored can't see it.
 
-Chored is not ready to use yet. Setting up a group, inviting people, connecting devices, doing tasks for coins, repeating tasks, the store, the extras that make it fun, updates, and downloading everything work. It still has to go live. [SPEC.md](SPEC.md) says what version 1 does and the order it was built in.
+Version 1 is live at [chored.app](https://chored.app). To set up a group, open it and sign in to Cloudflare, or create a free account there. Everyone else joins from an invite link and doesn't need an account. [SPEC.md](SPEC.md) says what version 1 does and the order it was built in.
 
 ## Work on Chored
 

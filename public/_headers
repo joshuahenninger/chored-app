@@ -1,0 +1,7 @@
+/*
+	X-Frame-Options: DENY
+	X-Content-Type-Options: nosniff
+
+# Without no-transform, Cloudflare adds its analytics script to the page.
+/
+	Cache-Control: public, max-age=0, must-revalidate, no-transform

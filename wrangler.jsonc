@@ -1,0 +1,10 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "chored-page",
+	"compatibility_date": "2026-08-01",
+	"assets": { "directory": "dist/page" },
+	"routes": [{ "pattern": "chored.app", "custom_domain": true }],
+	// Only chored.app may answer. The installer and the sign-in refuse any other address.
+	"workers_dev": false,
+	"preview_urls": false
+}

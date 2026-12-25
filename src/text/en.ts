@@ -110,7 +110,7 @@ export const en = {
 				title: 'What this site does',
 				says: [
 					'It has no ads, no analytics, and no cookies. It keeps the key to your group on your device, with the last amount of coins it showed you and whether its sound is off.',
-					"GitHub hosts this page, and sees your device's internet address like any website does.",
+					"Cloudflare hosts this page, and sees your device's internet address like any website does.",
 					"When a leader sets up or updates a group, the approval passes through Chored's installer on its way to Cloudflare. The installer doesn't store or log it, and the page cancels it right after.",
 					"Setting up a group also asks Cloudflare's public DNS whether the group's address is ready.",
 				],

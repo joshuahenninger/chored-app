@@ -8,7 +8,7 @@ Chored is not ready to use yet. Setting up a group, inviting people, connecting 
 
 ## Work on Chored
 
-You need Node 22.18 or later. The browser test also needs Chrome.
+You need Node 22.19 or later. The browser test also needs Chrome.
 
 ```sh
 npm install
@@ -27,4 +27,6 @@ npm run test:browser  # drives the built page in Chrome
 The live site is `https://chored.app`. `.env.production` has the ID of its OAuth client and the address of its installer, which are both public.
 
 1. If anything in `group/`, `installer/`, or `shared/` changed, publish the installer first: `node tools/publishInstaller.ts <file with an API token>`. The token needs **Workers Scripts Edit** and **Account Settings Read** in Chored's own Cloudflare account. New groups and updates get the group Worker that is inside the installer.
-2. Push to `main`. GitHub Actions runs the tests and publishes the page.
+2. Push to `main`. GitHub Actions runs the tests and publishes the page to the same Cloudflare account, as the Worker in `wrangler.jsonc`. It uses the repo's secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. That token needs the same two permissions, plus **Workers Routes Edit** and **Zone Read** for `chored.app`.
+
+The DNS for `chored.app` is in that account too. A redirect rule there sends `www.chored.app` to `chored.app`.

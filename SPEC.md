@@ -10,7 +10,7 @@ Each group owns its data. It lives in the group leader's own free Cloudflare acc
 
 | Decision | Choice |
 |---|---|
-| App | A static page on GitHub Pages, at chored.app |
+| App | A static page in Chored's own Cloudflare account, at chored.app |
 | Group data and rules | A Worker with its own storage, in the group leader's Cloudflare account |
 | Leader setup | Sign in to Cloudflare and approve once. Chored installs the Worker |
 | Members | Join from an invite link, with no account |

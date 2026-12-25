@@ -8,7 +8,7 @@ export default defineConfig(({ mode, command }) => {
 		throw new Error(`Set VITE_CLIENT_ID and VITE_INSTALLER for ${mode}. README.md says how.`);
 	}
 
-	// GitHub Pages can't send headers, so the policy goes in the page. The dev server needs inline
+	// The policy goes in the page, so that the browser test runs with it. The dev server needs inline
 	// scripts for live reload, so only the build gets it.
 	const policy = [
 		"default-src 'none'",

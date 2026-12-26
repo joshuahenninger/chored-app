@@ -85,12 +85,12 @@ describe('in a group', () => {
 		return task;
 	}
 
-	test('whoever claims a task picks their team and says it is done, and each gets their part once', async () => {
+	test('a team finishes a task together, and each gets their part once', async () => {
 		await family.lead('POST /goal', { title: 'Zoo', icon: null, amount: 100 });
 		const task = await start();
 		expect((await taskNow())?.state).toEqual({ is: 'claimed', by: sam.id, helpers: [alex.id, kim.id], until: null, sentBack: null });
-		expect((await call(alexsPhone, 'POST /tasks/done', { task })).status).toBe(403);
-		expect((await call(samsPhone, 'POST /tasks/done', { task })).status).toBe(200);
+		const finishes = await Promise.all([alexsPhone, samsPhone].map((phone) => call(phone, 'POST /tasks/done', { task })));
+		expect(finishes.map(({ status }) => status).sort()).toEqual([200, 409]);
 		expect((await taskNow())?.state).toEqual({ is: 'done', by: sam.id, helpers: [alex.id, kim.id], shares: null });
 		const approvals = await Promise.all([1, 2, 3].map(() => call(family.dad, 'POST /tasks/approve', { task })));
 		expect(approvals.map(({ status }) => status).sort()).toEqual([200, 409, 409]);
@@ -99,18 +99,20 @@ describe('in a group', () => {
 		expect((await family.lead('GET /group')).fun.goal?.earned).toBe(11);
 	});
 
-	test('only whoever claimed it can change the team, until it is done, and nobody else joins in', async () => {
+	test('everyone on a team can add people until it is done, and nobody else joins in', async () => {
 		const task = await start({}, [sam, alex]);
 		const team = async (phone: string, ...people: Person[]) => (await call(phone, 'POST /tasks/team', { task, people: people.map(({ id }) => id) })).status;
 		expect((await call(kimsPhone, 'POST /tasks/claim', { task })).body).toEqual({ problem: { is: 'taken', by: 'Sam' } });
 		expect(await team(kimsPhone, sam, alex, kim)).toBe(403);
-		expect(await team(alexsPhone, sam, alex, kim)).toBe(403);
-		// Handing a task to someone is up to a leader.
-		expect(await team(samsPhone, alex)).toBe(403);
+		expect(await team(alexsPhone, sam, alex, kim)).toBe(200);
+		expect((await taskNow())?.state).toMatchObject({ is: 'claimed', by: sam.id, helpers: [alex.id, kim.id] });
+		// Only whoever claimed it can take others off, and people leave another way.
+		for (const people of [[sam, alex], [alex, kim], [sam, kim]]) expect(await team(alexsPhone, ...people)).toBe(403);
+		expect(await team(samsPhone, alex, kim)).toBe(403);
 		expect(await team(samsPhone, sam, kim)).toBe(200);
 		expect((await taskNow())?.state).toMatchObject({ is: 'claimed', by: sam.id, helpers: [kim.id] });
-		await call(samsPhone, 'POST /tasks/done', { task });
-		expect(await team(samsPhone, sam, alex)).toBe(403);
+		await call(kimsPhone, 'POST /tasks/done', { task });
+		for (const phone of [samsPhone, kimsPhone]) expect(await team(phone, sam, kim, alex)).toBe(403);
 	});
 
 	test('someone hears that they are on a team, unless they picked it', async () => {
@@ -137,6 +139,7 @@ describe('in a group', () => {
 		expect((await call(samsPhone, 'POST /tasks/done', { task })).status).toBe(409);
 		expect(await done({ [sam.id]: 22 })).toBe(409);
 		const fair = { [sam.id]: 12, [alex.id]: 8, [kim.id]: 0 };
+		for (const input of [{ task }, { task, shares: fair }]) expect((await call(alexsPhone, 'POST /tasks/done', input)).status).toBe(403);
 		expect(await done({ ...fair, nobody: 1 })).toBe(409);
 		for (const wrong of [{ ...fair, [kim.id]: 3 }, { ...fair, [kim.id]: -1 }, { ...fair, [kim.id]: 0.5 }, null]) expect(await done(wrong)).toBe(400);
 		expect((await taskNow())?.state.is).toBe('claimed');
@@ -202,6 +205,7 @@ describe('in a group', () => {
 		await family.lead('POST /tasks/team', { task, people: [sam.id, kim.id, alex.id] });
 		await call(kimsPhone, 'POST /tasks/give-back', { task });
 		await call(samsPhone, 'POST /tasks/give-back', { task });
+		await call(alexsPhone, 'POST /tasks/give-back', { task });
 		await family.lead('POST /tasks/assign', { task, person: kim.id });
 		await family.lead('POST /tasks/assign', { task, person: null });
 		expect((await history()).map(({ is, person, by, helpers }) => [is, person, by, helpers]).reverse()).toEqual([
@@ -211,7 +215,8 @@ describe('in a group', () => {
 			['joined', 'Kim', 'Sam', ['Sam']],
 			['joined', 'Alex', 'Dad', ['Sam', 'Kim']],
 			['left', 'Kim', null, ['Sam', 'Alex']],
-			['returned', 'Sam', null, ['Alex']],
+			['left', 'Sam', null, ['Alex']],
+			['returned', 'Alex', null, []],
 			['assigned', 'Kim', 'Dad', []],
 			['freed', 'Kim', 'Dad', []],
 		]);
@@ -236,13 +241,24 @@ describe('in a group', () => {
 		expect((await call(samsPhone, 'POST /tasks/team', { task, people: [sam.id, alex.id] })).status).toBe(200);
 	});
 
-	test('a helper can leave, and the task goes back when whoever claimed it gives it back', async () => {
+	test('anyone can leave, and the task goes back to the board after the last one does', async () => {
 		const task = await start();
 		await call(alexsPhone, 'POST /tasks/give-back', { task });
 		expect((await taskNow())?.state).toMatchObject({ is: 'claimed', by: sam.id, helpers: [kim.id] });
 		expect((await call(alexsPhone, 'POST /tasks/give-back', { task })).status).toBe(409);
 		await call(samsPhone, 'POST /tasks/give-back', { task });
+		expect((await taskNow())?.state).toMatchObject({ is: 'claimed', by: kim.id, helpers: [] });
+		await call(kimsPhone, 'POST /tasks/give-back', { task });
 		expect((await taskNow())?.state).toEqual({ is: 'open' });
+	});
+
+	test('when whoever claimed it leaves, the next person on the team divides the reward', async () => {
+		const task = await start({ teamwork: { is: 'chosen' }, checked: false });
+		await call(samsPhone, 'POST /tasks/give-back', { task });
+		const shares = { [alex.id]: 5, [kim.id]: 6 };
+		expect((await call(kimsPhone, 'POST /tasks/done', { task, shares })).status).toBe(403);
+		expect((await call(alexsPhone, 'POST /tasks/done', { task, shares })).status).toBe(200);
+		expect(await coins()).toEqual([0, 5, 6]);
 	});
 
 	test('sending a team task back tells everyone and keeps the team, but not the day', async () => {

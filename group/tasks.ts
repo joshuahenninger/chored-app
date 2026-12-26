@@ -203,14 +203,15 @@ export class Tasks {
 		else this.free(task, 'task freed', by);
 	}
 
-	/** Changes who is on a team. Whoever claimed the task can until it is done, and a leader can until it pays. The ones who stay keep their order. */
+	/** Changes who is on a team. Everyone on it can add others until the task is done, and a leader can change it until it pays. The ones who stay keep their order. */
 	setTeam(id: string, people: string[], { id: by, role }: PersonRow): void {
 		const task = this.find(id, 'claimed', 'done');
 		if (!task.teamwork) throw new Refusal({ is: 'changed' });
-		// Only a leader can give a task away, so whoever claimed it has to stay on it.
-		const isTheirs = task.state === 'claimed' && task.person === by && people.includes(by);
-		if (role !== 'leader' && !isTheirs) throw new Refusal({ is: 'notAllowed' });
 		const before = teamOf(task);
+		// Whoever claimed the task can also take others off. Leaving is up to each person, and isn't done here.
+		const staying = task.person === by ? [by] : before;
+		const isTheirs = task.state === 'claimed' && before.includes(by) && staying.every((person) => people.includes(person));
+		if (role !== 'leader' && !isTheirs) throw new Refusal({ is: 'notAllowed' });
 		const added = people.filter((person) => !before.includes(person));
 		const after = this.saveTeam(task, [...before.filter((person) => people.includes(person)), ...added]);
 		for (const person of before.filter((person) => !people.includes(person))) {
@@ -223,10 +224,10 @@ export class Tasks {
 		}
 	}
 
-	/** Takes a person off a claimed task. When they are the one who claimed it, it goes back to the board for everyone. */
+	/** Takes a person off a claimed task. The others keep it, and it goes back to the board when there are none. */
 	giveBack(id: string, by: string): void {
 		const task = this.findMine(id, by);
-		if (task.person === by) this.free(task, 'task given back', by);
+		if (teamOf(task).length === 1) this.free(task, 'task given back', by);
 		else this.leave(task, by, by);
 	}
 
@@ -236,7 +237,8 @@ export class Tasks {
 	 */
 	finish(id: string, said: Map<string, number> | undefined, { id: by, role }: PersonRow): void {
 		const claimed = this.findMine(id, by);
-		if (claimed.person !== by) throw new Refusal({ is: 'notAllowed' });
+		// Finishing such a task divides its reward, and that is up to whoever claimed it.
+		if (claimed.person !== by && showTask(claimed).teamwork?.is === 'chosen') throw new Refusal({ is: 'notAllowed' });
 		const now = Date.now();
 		const task: TaskRow = { ...claimed, state: 'done', done_at: now, until: null, sent_back: null, shares: divide(claimed, said) };
 		if (!sharesOf(showTask(task))) throw new Refusal({ is: 'changed' });

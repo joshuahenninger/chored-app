@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { HistoryEntry, Person, Rest, Task, Teamwork } from '../shared/api.ts';
+import type { HistoryEntry, Person, Rest, SavedTeamwork, Task, Teamwork } from '../shared/api.ts';
 import { sharesOf } from '../shared/team.ts';
 import { startFamily } from './family.ts';
 
@@ -7,8 +7,8 @@ const MINUTE = 60_000;
 const split = (rest: Rest): Teamwork => ({ is: 'split', rest });
 
 describe('what each person gets', () => {
-	const shares = (reward: number, teamwork: Teamwork | null, [by = '', ...helpers]: string[] = ['sam', 'alex', 'kim'], golden = false, said: Record<string, number> | null = null) => [
-		...(sharesOf({ reward, golden, teamwork, state: { is: 'done', by, helpers, shares: said } })?.values() ?? ['nobody has said']),
+	const shares = (reward: number, teamwork: SavedTeamwork | null, [by = '', ...helpers]: string[] = ['sam', 'alex', 'kim'], golden = false) => [
+		...sharesOf({ reward, golden, teamwork, state: { is: 'done', by, helpers } }).values(),
 	];
 
 	test('everyone gets the whole reward, or an even part of it', () => {
@@ -34,10 +34,10 @@ describe('what each person gets', () => {
 		expect(shares(11, split({ is: 'people', people: ['mom'] }), four)).toEqual([5, 2, 2, 2]);
 	});
 
-	test('whoever claimed it has to say, unless they did it alone', () => {
-		expect(shares(11, { is: 'chosen' })).toEqual(['nobody has said']);
+	test('a task that was saved for someone to divide splits evenly, and pays the whole reward and no more', () => {
+		expect(shares(9, { is: 'chosen' })).toEqual([3, 3, 3]);
+		expect(shares(11, { is: 'chosen' })).toEqual([5, 3, 3]);
 		expect(shares(11, { is: 'chosen' }, ['sam'])).toEqual([11]);
-		expect(shares(11, { is: 'chosen' }, undefined, false, { sam: 2, alex: 9 })).toEqual([2, 9, 0]);
 	});
 
 	test('a golden task doubles before it is split', () => {
@@ -91,7 +91,7 @@ describe('in a group', () => {
 		expect((await taskNow())?.state).toEqual({ is: 'claimed', by: sam.id, helpers: [alex.id, kim.id], until: null, sentBack: null });
 		const finishes = await Promise.all([alexsPhone, samsPhone].map((phone) => call(phone, 'POST /tasks/done', { task })));
 		expect(finishes.map(({ status }) => status).sort()).toEqual([200, 409]);
-		expect((await taskNow())?.state).toEqual({ is: 'done', by: sam.id, helpers: [alex.id, kim.id], shares: null });
+		expect((await taskNow())?.state).toEqual({ is: 'done', by: sam.id, helpers: [alex.id, kim.id] });
 		const approvals = await Promise.all([1, 2, 3].map(() => call(family.dad, 'POST /tasks/approve', { task })));
 		expect(approvals.map(({ status }) => status).sort()).toEqual([200, 409, 409]);
 		expect(await coins()).toEqual([5, 3, 3]);
@@ -131,53 +131,6 @@ describe('in a group', () => {
 		await call(samsPhone, 'POST /tasks/done', { task });
 		expect(await coins()).toEqual([22, 22, 22]);
 		expect((await family.lead('GET /group')).fun.goal?.earned).toBe(66);
-	});
-
-	test('whoever claimed it says who gets what, up to the whole reward', async () => {
-		const task = await start({ teamwork: { is: 'chosen' }, golden: true });
-		const done = async (shares: unknown) => (await call(samsPhone, 'POST /tasks/done', { task, shares })).status;
-		expect((await call(samsPhone, 'POST /tasks/done', { task })).status).toBe(409);
-		expect(await done({ [sam.id]: 22 })).toBe(409);
-		const fair = { [sam.id]: 12, [alex.id]: 8, [kim.id]: 0 };
-		for (const input of [{ task }, { task, shares: fair }]) expect((await call(alexsPhone, 'POST /tasks/done', input)).status).toBe(403);
-		expect(await done({ ...fair, nobody: 1 })).toBe(409);
-		for (const wrong of [{ ...fair, [kim.id]: 3 }, { ...fair, [kim.id]: -1 }, { ...fair, [kim.id]: 0.5 }, null]) expect(await done(wrong)).toBe(400);
-		expect((await taskNow())?.state.is).toBe('claimed');
-		expect(await done(fair)).toBe(200);
-		expect((await taskNow())?.state).toMatchObject({ is: 'done', shares: fair });
-
-		await family.lead('POST /goal', { title: 'Zoo', icon: null, amount: 100 });
-		await family.lead('POST /tasks/approve', { task });
-		expect(await coins()).toEqual([12, 8, 0]);
-		expect((await family.lead('GET /group')).fun.goal?.earned).toBe(20);
-	});
-
-	test('a leader who checks it can change who gets what', async () => {
-		const task = await start({ teamwork: { is: 'chosen' } }, [sam, alex]);
-		await call(samsPhone, 'POST /tasks/done', { task, shares: { [sam.id]: 11, [alex.id]: 0 } });
-		expect((await call(samsPhone, 'POST /tasks/approve', { task })).status).toBe(403);
-		expect((await call(family.dad, 'POST /tasks/approve', { task, shares: { [sam.id]: 11, [alex.id]: 1 } })).status).toBe(400);
-		await family.lead('POST /tasks/approve', { task, shares: { [sam.id]: 6, [alex.id]: 5 } });
-		expect(await coins()).toEqual([6, 5, 0]);
-	});
-
-	test('what someone chose pays at once when nobody checks it, and they choose again after it is sent back', async () => {
-		const shares = { [sam.id]: 4, [alex.id]: 7 };
-		const unchecked = await start({ teamwork: { is: 'chosen' }, checked: false }, [sam, alex]);
-		await call(samsPhone, 'POST /tasks/done', { task: unchecked, shares });
-		expect(await coins()).toEqual([4, 7, 0]);
-
-		const checked = await start({ teamwork: { is: 'chosen' } }, [sam, alex]);
-		await call(samsPhone, 'POST /tasks/done', { task: checked, shares });
-		await family.lead('POST /tasks/send-back', { task: checked, note: null });
-		expect((await call(samsPhone, 'POST /tasks/done', { task: checked })).status).toBe(409);
-	});
-
-	test('someone who does such a task alone gets all of it, without saying so', async () => {
-		const task = await start({ teamwork: { is: 'chosen' } }, [sam]);
-		await call(samsPhone, 'POST /tasks/done', { task });
-		await family.lead('POST /tasks/approve', { task });
-		expect(await coins()).toEqual([11, 0, 0]);
 	});
 
 	test('the history has one entry for each person, with who helped them', async () => {
@@ -252,13 +205,11 @@ describe('in a group', () => {
 		expect((await taskNow())?.state).toEqual({ is: 'open' });
 	});
 
-	test('when whoever claimed it leaves, the next person on the team divides the reward', async () => {
-		const task = await start({ teamwork: { is: 'chosen' }, checked: false });
+	test('when whoever claimed it leaves, the next person on the team gets the rest', async () => {
+		const task = await start({ reward: 7, checked: false });
 		await call(samsPhone, 'POST /tasks/give-back', { task });
-		const shares = { [alex.id]: 5, [kim.id]: 6 };
-		expect((await call(kimsPhone, 'POST /tasks/done', { task, shares })).status).toBe(403);
-		expect((await call(alexsPhone, 'POST /tasks/done', { task, shares })).status).toBe(200);
-		expect(await coins()).toEqual([0, 5, 6]);
+		await call(kimsPhone, 'POST /tasks/done', { task });
+		expect(await coins()).toEqual([0, 4, 3]);
 	});
 
 	test('sending a team task back tells everyone and keeps the team, but not the day', async () => {
@@ -291,7 +242,7 @@ describe('in a group', () => {
 		const task = await start({}, [sam, alex]);
 		await call(samsPhone, 'POST /tasks/done', { task });
 		await family.lead('POST /tasks/team', { task, people: [kim.id, alex.id] });
-		expect((await taskNow())?.state).toEqual({ is: 'done', by: alex.id, helpers: [kim.id], shares: null });
+		expect((await taskNow())?.state).toEqual({ is: 'done', by: alex.id, helpers: [kim.id] });
 		expect(await streaks()).toEqual([0, 1, 1]);
 		await family.lead('POST /tasks/approve', { task });
 		expect(await coins()).toEqual([0, 6, 5]);
@@ -312,7 +263,7 @@ describe('in a group', () => {
 		const shared = await start({ teamwork: split({ is: 'people', people: [sam.id] }) }, [sam, alex]);
 		await call(samsPhone, 'POST /tasks/done', { task: shared });
 		await family.lead('POST /people/remove', { person: sam.id });
-		expect((await taskNow())?.state).toEqual({ is: 'done', by: alex.id, helpers: [], shares: null });
+		expect((await taskNow())?.state).toEqual({ is: 'done', by: alex.id, helpers: [] });
 		expect((await family.lead('POST /tasks/approve', { task: shared })).lead.coins).toMatchObject({ [alex.id]: 11 });
 	});
 
@@ -327,7 +278,7 @@ describe('in a group', () => {
 	});
 
 	test('how a team is paid is checked', async () => {
-		for (const teamwork of ['each', { is: 'half' }, { is: 'split' }, split({ is: 'people', people: [] }), split({ is: 'people', people: ['nobody'] }), { is: 'split', rest: { is: 'luck' } }]) {
+		for (const teamwork of ['each', { is: 'half' }, { is: 'chosen' }, { is: 'split' }, split({ is: 'people', people: [] }), split({ is: 'people', people: ['nobody'] }), { is: 'split', rest: { is: 'luck' } }]) {
 			expect([teamwork, (await call(family.dad, 'POST /tasks', { ...GARAGE, teamwork })).status]).toEqual([teamwork, 400]);
 		}
 		// A page from before teamwork doesn't send it.

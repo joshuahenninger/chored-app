@@ -18,7 +18,7 @@ Each group owns its data. It lives in the group leader's own free Cloudflare acc
 | Leaders | A group can have more than one |
 | Who enforces the rules | The group's Worker. Only leaders can approve tasks, grant coins, or change the store |
 | Getting paid | Each task or template chooses whether a leader checks it first. Checking is the default |
-| Teamwork | Each task or template chooses whether a team can do it, and whether they split the reward, each get all of it, or let the person who claimed it divide it. Everyone on the team can add people and finish it. One person is the default |
+| Teamwork | Each task or template chooses whether a team can do it, and whether they split the reward or each get all of it. Everyone on the team can add people and finish it. One person is the default |
 | Missed tasks | A new scheduled task replaces the old one if nobody claimed it. A template can let them add up instead |
 | Store | Buying is instant and gives the member a reward ticket to use later. A leader hands over the reward or refunds it |
 | Fun | A celebration when coins land, a currency each group names, bonus tasks, a group goal, streaks, and a leaderboard |
@@ -75,7 +75,6 @@ A leader picks how a team is paid:
 
 - **A team splits the reward.** Everyone gets the same whole number of coins. When that leaves some over, the leader's choice decides who gets the rest.
 - **Everyone on a team gets the whole reward.** The more people are added, the more it pays, so a leader should check it.
-- **Whoever claims it decides who gets what.** They enter each person's coins when they select **Done**, so nobody else on the team can select it. The amounts start out even. They can add up to less than the reward, but never to more. A leader who checks the task sees the amounts and can change them.
 
 This is what 3 people get when they split 11 coins, which leaves 2 over:
 
@@ -93,7 +92,7 @@ This is what 3 people get when they split 11 coins, which leaves 2 over:
 - One person who does a team task alone gets the whole reward.
 - A team task that is for one person waits for that person to claim it. They can add anyone.
 - Anyone on a team can leave until the task is done. The others keep it, and it returns to the board when the last one leaves.
-- When the person who claimed it leaves, the next person on the team takes their place. That person divides the reward, or gets the rest, when that is how the team is paid.
+- When the person who claimed it leaves, the next person on the team takes their place. That person gets the rest, when that is how the team is paid.
 - The person who claimed it can take others off the team. Everyone else can only add people and leave.
 - A leader can change who is on a team until it is paid, also after it is done.
 - Sending a task back, or running out of time, is for the whole team.
@@ -239,8 +238,7 @@ interface Happening { id: number; at: number; what: string; by?: string; person?
 
 type Teamwork =
 	| { is: 'each' }
-	| { is: 'split'; rest: { is: 'up' } | { is: 'claimant' } | { is: 'people'; people: string[] } | { is: 'everyone' } | { is: 'nobody' } }
-	| { is: 'chosen' }; // the person who claimed it says how much each person gets
+	| { is: 'split'; rest: { is: 'up' } | { is: 'claimant' } | { is: 'people'; people: string[] } | { is: 'everyone' } | { is: 'nobody' } };
 
 interface Task {
 	id: string; // for a scheduled task, its template and due time, so it can't be added twice
@@ -252,7 +250,6 @@ interface Task {
 	due?: string;
 	teamwork?: Teamwork; // without it, only one person can do the task
 	helpers?: string[]; // whoever the person in `by` added, in order
-	shares?: Record<string, number>; // what the person in `by` said each person gets
 	state:
 		| { is: 'open' }
 		| { is: 'suggested'; by: string } // waiting for a leader to set its reward

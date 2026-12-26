@@ -525,23 +525,6 @@ legend {
 	background: var(--button);
 }
 
-.share {
-	display: flex;
-	align-items: center;
-	gap: 0.75rem;
-}
-
-.share > span:not(.face) {
-	flex: 1;
-	min-width: 0;
-	overflow-wrap: anywhere;
-}
-
-.share input:not([type='checkbox'], [type='radio']) {
-	width: 7rem;
-	margin: 0;
-}
-
 .list {
 	margin: 0;
 	padding: 0;

@@ -458,7 +458,6 @@ export const en = {
 		addPeople: 'Add people',
 		changeTeam: 'Team',
 		leave: 'Leave',
-		checkAmounts: 'Check it',
 		approve: 'Approve',
 		sendBack: 'Send back',
 		addIt: 'Add it',
@@ -511,16 +510,11 @@ export const en = {
 			alone: 'One person does it',
 			split: 'A team splits the reward',
 			each: 'Everyone on a team gets the whole reward',
-			chosen: 'Whoever claims it decides who gets what',
 		},
 		card: { split: 'Teamwork: split the reward', each: 'Teamwork: everyone gets it all' },
-		claimToDivide: 'Teamwork: claim it, and you divide the reward',
-		youDivide: 'Teamwork: you divide the reward',
-		divides: (name: string) => `Teamwork: ${name} divides the reward`,
 		means: {
 			split: 'Everyone on the team can add others, and say that it is done.',
 			each: 'Everyone on the team can add others, and each of them gets all of it.',
-			chosen: 'Everyone on the team can add others. Whoever claims it says who gets what when it is done. A leader who checks it can change that.',
 		},
 		uneven: "If it doesn't split evenly",
 		rests: {
@@ -541,9 +535,6 @@ export const en = {
 		who: 'Who is doing it? Everyone you pick is on the team.',
 		whoHelps: 'Who is doing it with you?',
 		whoElse: 'Who else is doing it?',
-		divide: 'Who gets how much of the',
-		chose: 'The team chose these amounts. You can change them.',
-		left: (left: number) => (left === 0 ? 'That is all of it.' : left > 0 ? `${left.toLocaleString('en')} left. Nobody gets what is left.` : `That is ${(-left).toLocaleString('en')} too many.`),
 	},
 
 	pin: {

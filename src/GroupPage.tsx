@@ -179,7 +179,7 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 		if (typeof push === 'string') void keepNotified(group, push, change);
 	}, [push, group, change]);
 
-	const onTheWay = tasks.reduce((sum, task) => (task.state.is === 'done' ? sum + (sharesOf(task)?.get(you.id) ?? 0) : sum), 0);
+	const onTheWay = tasks.reduce((sum, task) => (task.state.is === 'done' ? sum + (sharesOf(task).get(you.id) ?? 0) : sum), 0);
 
 	return (
 		<CurrencyContext value={fun.currency}>

@@ -1,21 +1,21 @@
-import { type FormEvent, useState } from 'react';
-import type { Person, Rest, Task, Teamwork } from '../shared/api.ts';
-import { doersOf, sharesOf, worthOf } from '../shared/team.ts';
-import { Coins } from './Coins.tsx';
+import { useState } from 'react';
+import type { Person, Rest, SavedTeamwork, Task, Teamwork } from '../shared/api.ts';
+import { doersOf, teamworkOf } from '../shared/team.ts';
 import { Face } from './Face.tsx';
 import { type Act, TroubleNote } from './forms.tsx';
 import type { Trouble } from './group.ts';
 import { en as text } from './text/en.ts';
 
-const WAYS = ['alone', 'split', 'each', 'chosen'] as const;
+const WAYS = ['alone', 'split', 'each'] as const;
 const RESTS = ['up', 'claimant', 'people', 'everyone', 'nobody'] as const;
 
 const startWay = (way: (typeof WAYS)[number]): Teamwork | null => (way === 'alone' ? null : way === 'split' ? { is: way, rest: { is: 'up' } } : { is: way });
 const startRest = (is: Rest['is']): Rest => (is === 'people' ? { is, people: [] } : { is });
 
 /** Leaves out the people who are no longer in the group. */
-export function withPresent(teamwork: Teamwork | null | undefined, people: Person[]): Teamwork | null {
-	if (teamwork?.is !== 'split' || teamwork.rest.is !== 'people') return teamwork ?? null;
+export function withPresent(saved: SavedTeamwork | null | undefined, people: Person[]): Teamwork | null {
+	const teamwork = teamworkOf({ teamwork: saved ?? null });
+	if (teamwork?.is !== 'split' || teamwork.rest.is !== 'people') return teamwork;
 	const { rest } = teamwork;
 	return { is: 'split', rest: { is: 'people', people: rest.people.filter((id) => people.some((person) => person.id === id)) } };
 }
@@ -108,55 +108,5 @@ export function TeamForm({ task, people, staying, question, onSave }: TeamFormPr
 				{text.save}
 			</button>
 		</>
-	);
-}
-
-interface DivideFormProps {
-	task: Task;
-	people: Person[];
-	/** Says where the amounts came from. */
-	note: string | undefined;
-	submit: string;
-	onSubmit: Act<Record<string, number>>;
-}
-
-/** Asks how much each person on a team gets. Until someone has said, it starts out as even as it can be. */
-export function DivideForm({ task, people, note, submit, onSubmit }: DivideFormProps) {
-	const [amounts, setAmounts] = useState(() => {
-		const shares = sharesOf(task) ?? sharesOf({ ...task, teamwork: { is: 'split', rest: { is: 'claimant' } } }) ?? [];
-		return new Map([...shares].map(([id, share]) => [id, String(share)]));
-	});
-	const [trouble, setTrouble] = useState<Trouble>();
-	const [isBusy, setIsBusy] = useState(false);
-	const left = [...amounts.values()].reduce((left, amount) => left - Number(amount), worthOf(task));
-
-	async function save(event: FormEvent) {
-		event.preventDefault();
-		setIsBusy(true);
-		setTrouble(await onSubmit(Object.fromEntries([...amounts].map(([id, amount]) => [id, Number(amount)]))));
-		setIsBusy(false);
-	}
-
-	return (
-		<form onSubmit={save}>
-			<TroubleNote trouble={trouble} />
-			<p>
-				{text.team.divide} <Coins amount={worthOf(task)} />
-			</p>
-			{note && <p className="quiet">{note}</p>}
-			{people
-				.filter(({ id }) => amounts.has(id))
-				.map(({ id, name, face }) => (
-					<label key={id} className="share">
-						<Face face={face} />
-						<span>{name}</span>
-						<input type="number" inputMode="numeric" min={0} step={1} required value={amounts.get(id)} onChange={(event) => setAmounts(new Map(amounts).set(id, event.target.value))} />
-					</label>
-				))}
-			<p role="status" className={left < 0 ? 'problem' : 'quiet'}>
-				{text.team.left(left)}
-			</p>
-			<button disabled={isBusy || left < 0}>{submit}</button>
-		</form>
 	);
 }

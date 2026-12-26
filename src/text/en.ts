@@ -61,6 +61,12 @@ export const en = {
 		what: 'Cloudflare will ask you to authorize Chored again. Use the same account. It takes a few seconds, and nothing is lost.',
 	},
 
+	notify: {
+		on: 'Notifications are on',
+		off: 'Notifications are off',
+		what: 'For your tasks, coins, and tickets',
+	},
+
 	homeScreen: {
 		title: 'Put Chored on your home screen',
 		menu: "Open your browser's menu and choose Install or Add to Home screen.",
@@ -95,6 +101,7 @@ export const en = {
 				says: [
 					'The names and pictures that leaders enter, and the tasks, coins, store, and history of what people did and when.',
 					'What kind of device each person uses, such as "iPad", and about when it was last used.',
+					'Where to send notifications, for each device that turned them on.',
 					'PINs and device keys, stored scrambled. The leader who owns the account could still work out a 4-digit PIN, so pick one you use nowhere else.',
 					'Chored never asks members for an email address, a birthday, or a last name. A nickname and an emoji are enough.',
 				],
@@ -104,6 +111,13 @@ export const en = {
 				says: [
 					'Photos are optional, and only leaders can add them. Chored crops them to a small square, which also removes where they were taken.',
 					"Each photo has a long, random address that only your group's screens show. Anyone who has that address can open the photo.",
+				],
+			},
+			{
+				title: 'Notifications',
+				says: [
+					'They are off until you turn them on, on each device.',
+					"Your group sends them through the company that made your browser, such as Apple, Google, or Mozilla. They are locked so that only your device can read them. The company sees that your group sent one, and when.",
 				],
 			},
 			{
@@ -499,6 +513,9 @@ export const en = {
 		coins: "There isn't enough for that.",
 		soldOut: 'Someone just got the last one.',
 		weekLimit: "That's all for this week. It starts over on Sunday.",
+		blocked: "This device doesn't let Chored show notifications. Allow them for chored.app in its settings, and try again.",
+		noPush: "This browser couldn't turn notifications on. Check your connection and try again, or use another browser.",
+		notInstalled: 'First put Chored on your home screen, and open it from there. An iPhone or iPad only allows notifications that way.',
 		lastLeader: 'A group needs at least one leader. Make someone else a leader first.',
 	},
 };

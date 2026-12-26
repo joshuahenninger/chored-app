@@ -25,7 +25,15 @@ export function forgetGroup(): void {
 	localStorage.removeItem(SAVED);
 }
 
-export type Trouble = GroupProblem | { is: 'offline' };
+export type Trouble =
+	| GroupProblem
+	| { is: 'offline' }
+	/** The browser was told not to show Chored's notifications. */
+	| { is: 'blocked' }
+	/** The browser couldn't get an address for notifications. */
+	| { is: 'noPush' }
+	/** Notifications have to wait until Chored is on the home screen. */
+	| { is: 'notInstalled' };
 export type Answer<Result> = { ok: Result } | { problem: Trouble };
 
 /** Asks a group for something, such as `GET /group`. */

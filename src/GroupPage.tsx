@@ -14,6 +14,8 @@ import { aboutThisDevice } from './invite.ts';
 import { follow } from './live.ts';
 import { ManagePage } from './ManagePage.tsx';
 import { SetPin } from './PersonScreen.tsx';
+import { NotifySwitch } from './NotifySwitch.tsx';
+import { keepNotified } from './notify.ts';
 import { StorePage } from './StorePage.tsx';
 import { connect, lose, refreshFor, type Show } from './setup.ts';
 import { Symbol } from './Symbol.tsx';
@@ -146,7 +148,7 @@ function Faces({ people, change }: { people: Person[]; change: Change }) {
 }
 
 function Home({ view, version, canUpdate, group, change }: { view: PersonView; version: number; canUpdate: boolean; group: SavedGroup; change: Change }) {
-	const { you, isShared, tasks, coins, fun, lead } = view;
+	const { you, isShared, push, tasks, coins, fun, lead } = view;
 	const [tab, setTab] = useState<'board' | 'store' | 'history' | 'group'>('board');
 	/** Goes up each time someone selects a tab, so that the Group tab goes back to its list. */
 	const [visit, setVisit] = useState(0);
@@ -168,6 +170,10 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 			document.removeEventListener('keydown', wait);
 		};
 	}, [isShared, change]);
+
+	useEffect(() => {
+		if (typeof push === 'string') void keepNotified(group, push, change);
+	}, [push, group, change]);
 
 	const onTheWay = tasks.reduce((sum, { state, reward, golden }) => (state.is === 'done' && state.by === you.id ? sum + reward * (golden ? 2 : 1) : sum), 0);
 
@@ -249,7 +255,7 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 
 /** What a person can change about themselves and the device they are holding. */
 function You({ view, group, change, onClose }: { view: PersonView; group: SavedGroup; change: Change; onClose: () => void }) {
-	const { you, isShared, fun } = view;
+	const { you, isShared, push, fun } = view;
 	const [isSettingPin, setIsSettingPin] = useState(false);
 
 	if (isSettingPin) {
@@ -276,6 +282,7 @@ function You({ view, group, change, onClose }: { view: PersonView; group: SavedG
 					<Symbol is="next" />
 				</button>
 			)}
+			{!isShared && push !== undefined && <NotifySwitch address={push} group={group} change={change} />}
 			{fun.celebrates && <SoundSwitch />}
 			{!isShared && <HomeScreen group={group} />}
 			<a className="option" href="#privacy">

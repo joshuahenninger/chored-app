@@ -91,7 +91,7 @@ export function SoundSwitch() {
 				setIsMuted(!muted);
 			}}
 		>
-			<Icon icon={muted ? '🔕' : '🔔'} />
+			<Icon icon={muted ? '🔇' : '🔊'} />
 			{muted ? text.fun.unmute : text.fun.mute}
 			<span className={muted ? 'switch' : 'switch on'} />
 		</button>

@@ -3,6 +3,7 @@ import { newSecret, sha256 } from '../shared/secrets.ts';
 import { cancelToken, getToken, takeReturn } from './cloudflare.ts';
 import { ask, forgetGroup, type SavedGroup, savedGroup, saveGroup, waitForGroup } from './group.ts';
 import { aboutThisDevice, type Invite, readInvite } from './invite.ts';
+import { unsubscribe } from './notify.ts';
 
 /** The oldest group that this page still works with. Leaders of one between this and `ABILITY` are offered an update. */
 const NEEDED = 6;
@@ -124,6 +125,7 @@ export async function join({ url, secret }: Invite, show: Show): Promise<void> {
 export function connect(url: string, secret: string, show: Show): Promise<void> {
 	const group = { url, secret, reached: true };
 	saveGroup(group);
+	void unsubscribe();
 	return open(group, show);
 }
 
@@ -140,5 +142,6 @@ async function open(group: SavedGroup, show: Show): Promise<void> {
 /** Forgets a group that no longer knows this device. */
 export function lose(show: Show): void {
 	forgetGroup();
+	void unsubscribe();
 	show({ is: 'disconnected' });
 }

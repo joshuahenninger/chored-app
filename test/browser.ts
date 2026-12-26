@@ -11,7 +11,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 
 /** What the group says it can do, when the test pretends that it is an older one. */
 let pretendAbility: number | undefined;
-const aged = (text: string) => (pretendAbility ? text.replace(/"ability":\d+/, `"ability":${pretendAbility}`) : text);
+const aged = (text: string) => (pretendAbility ? text.replace(/"ability":\d+/, `"ability":${pretendAbility}`).replace(/"push":(null|"[^"]*"),/, '') : text);
 let addressExists = false;
 let approve = true;
 let challenge = '';
@@ -29,8 +29,42 @@ async function passTo(send: Send, route: Route) {
 	await route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: isJson ? aged(bytes.toString()) : bytes });
 }
 
+/** Chrome gives a window without a profile no real address for notifications, so this stands in for that part. */
+function fakeSubscriptions() {
+	const SAVED = 'test.push';
+	const show = (saved: string | null) => {
+		if (!saved) return null;
+		const { endpoint, ...keys } = JSON.parse(saved);
+		return { endpoint, toJSON: () => ({ endpoint, keys }), unsubscribe: async () => localStorage.removeItem(SAVED) } as unknown as PushSubscription;
+	};
+	PushManager.prototype.getSubscription = async () => show(localStorage.getItem(SAVED));
+	PushManager.prototype.subscribe = async (options) => {
+		localStorage.setItem(SAVED, JSON.stringify(await (window as any).subscribeForTest(options?.applicationServerKey)));
+		return show(localStorage.getItem(SAVED)) as PushSubscription;
+	};
+}
+
+/** Hands a message to a page's worker, as the browser does, and returns what the person then sees. */
+async function deliver(page: Page, data: string) {
+	const devtools = await page.context().newCDPSession(page);
+	const registration = new Promise<string>((found) => devtools.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => registrations[0] && found(registrations[0].registrationId)));
+	await devtools.send('ServiceWorker.enable');
+	await devtools.send('ServiceWorker.deliverPushMessage', { origin: PAGE, registrationId: await registration, data });
+	return page.evaluate(async () => {
+		const registration = await navigator.serviceWorker.ready;
+		for (let tries = 0; tries < 50; tries++) {
+			const notifications = await registration.getNotifications();
+			if (notifications.length > 0) return notifications.map(({ title, body }) => ({ title, body }));
+			await new Promise((resolve) => setTimeout(resolve, 100));
+		}
+		return [];
+	});
+}
+
 async function newDevice(link = PAGE): Promise<Page> {
-	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write'] });
+	const context = await browser.newContext({ viewport: { width: 390, height: 844 }, permissions: ['clipboard-read', 'clipboard-write', 'notifications'] });
+	await context.exposeFunction('subscribeForTest', (key: string) => cloudflare.push.subscribe(key));
+	await context.addInitScript(fakeSubscriptions);
 	await context.route('https://dash.cloudflare.com/**', async (route) => {
 		const url = new URL(route.request().url());
 		if (url.pathname === '/oauth2/auth') {
@@ -342,7 +376,36 @@ try {
 	await titled(phone, 'Earned this week');
 	await shot(phone, 'goal');
 	await press(phone, 'You and this device');
+	await phone.getByRole('button', { name: /^Notifications are off/ }).click();
+	await phone.getByRole('button', { name: /^Notifications are on/ }).waitFor();
 	await shot(phone, 'you');
+	const { sent } = cloudflare.push;
+	const hears = async (title: string) => {
+		for (let tries = 0; sent.at(-1)?.title !== title && tries < 50; tries++) await phone.waitForTimeout(100);
+		assert.equal(sent.at(-1)?.title, title);
+		return sent.at(-1) as (typeof sent)[number];
+	};
+	const { endpoint, message } = await hears('Notifications are on');
+	assert.deepEqual(await deliver(phone, message), [{ title: 'Notifications are on', body: "You'll hear about your tasks, coins, and tickets." }]);
+
+	const giveStar = async () => {
+		await press(laptop, 'Give or take stars');
+		await laptop.getByLabel('How many', { exact: true }).fill('1');
+		await laptop.getByRole('dialog').getByRole('button', { name: 'Give some' }).click();
+		await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+	};
+	await press(laptop, 'Group');
+	await row('Sam');
+	cloudflare.push.drop(endpoint);
+	const renewed = phone.waitForResponse((response) => response.url().endsWith('/push') && response.request().method() === 'POST');
+	// The first one finds out that the address is gone, and the second one tells the page.
+	await giveStar();
+	await giveStar();
+	await renewed;
+	await giveStar();
+	assert.notEqual((await hears('You got 1 star!')).endpoint, endpoint, 'a page that is open replaces an address that stopped working');
+	await phone.getByRole('button', { name: /^Notifications are on/ }).click();
+	await phone.getByRole('button', { name: /^Notifications are off/ }).waitFor();
 	await press(phone, 'Sound is on');
 	await phone.reload();
 	await press(phone, 'You and this device');
@@ -384,6 +447,10 @@ try {
 	await titled(laptop, 'An update is ready');
 	await titled(phone, 'Hi, Sam');
 	assert.equal(await phone.getByText('An update is ready').count(), 0, 'members keep going, and only leaders hear about it');
+	await press(phone, 'You and this device');
+	await phone.getByRole('link', { name: 'Privacy' }).waitFor();
+	assert.equal(await phone.getByRole('button', { name: /^Notifications/ }).count(), 0, 'an older group has no notifications to turn on');
+	await press(phone, 'Close');
 	approve = false;
 	await press(laptop, 'Update the group');
 	await laptop.getByRole('link', { name: 'Answer' }).click();
@@ -397,8 +464,15 @@ try {
 	await row('Devices');
 	assert.equal(await laptop.getByRole('button', { name: 'Disconnect' }).count(), devicesBefore, 'an update keeps the same device');
 
-	await phone.evaluate(() => Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' }));
+	await phone.reload();
+	await phone.evaluate(() => {
+		Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' });
+		Reflect.deleteProperty(window, 'PushManager');
+	});
 	await press(phone, 'You and this device');
+	await phone.getByRole('button', { name: /^Notifications are off/ }).click();
+	await says(phone, 'First put Chored on your home screen');
+	await shot(phone, 'iphone');
 	await press(phone, 'Put Chored on your home screen');
 	await press(phone, 'Copy my link');
 	await phone.getByRole('button', { name: 'Copied' }).waitFor();

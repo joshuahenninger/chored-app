@@ -21,6 +21,7 @@ Each group owns its data. It lives in the group leader's own free Cloudflare acc
 | Missed tasks | A new scheduled task replaces the old one if nobody claimed it. A template can let them add up instead |
 | Store | Buying is instant and gives the member a reward ticket to use later. A leader hands over the reward or refunds it |
 | Fun | A celebration when coins land, a currency each group names, bonus tasks, a group goal, streaks, and a leaderboard |
+| Notifications | Only what is about a person, plus the golden task of the day. Off until someone turns them on, on each device |
 | Leaving | **Download everything** saves the group's data as one JSON file |
 
 ## The board
@@ -30,7 +31,7 @@ The board is the home screen. Everyone in the group sees the same one, and it up
 - **Up for grabs** lists unclaimed tasks, with golden ones first. Each shows its name, its reward, and when it's due.
 - **Mine** lists what this person claimed.
 - **Being done** shows who is working on what.
-- The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their PIN, the sound, the home screen steps, and the privacy page.
+- The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their PIN, notifications, the sound, the home screen steps, and the privacy page.
 
 A leader also sees **Needs you**, with tasks to check and tickets to hand over, and **Coming up**, with the next repeating tasks and when they show up.
 
@@ -114,6 +115,23 @@ Version 1 has all of these. A leader can turn each extra off.
 - **Streaks.** A day counts when a person finishes at least one task. It counts for the day they selected **Done**, so a slow check never breaks a streak. One missed day is forgiven, and then the next seven days have to go by before another one is. A task that is sent back stops counting.
 - **Leaderboard.** Coins earned from tasks this week, starting over on Sunday. It ranks earnings and not balances, so spending never lowers anyone's place. The top three stand on a podium. It starts off, because the youngest usually loses at home.
 
+## Notifications
+
+A phone can buzz while Chored is closed. Each device has its own switch behind the person's face, and it starts off. Turning it on sends one right away, so people can see that it works.
+
+| Who | Hears about |
+|---|---|
+| Leaders | A task to check, a suggested task, and a ticket that someone wants to use |
+| The person | Coins they got, a task that was sent back or given to them, the answer to their ticket, and a time limit that is almost up |
+| Everyone | The group goal is reached, and the day's random task turned golden |
+
+- Nobody hears about what they did themselves, and nobody hears about every new task. A repeating task that is for one person stays quiet too, because it can show up at any hour.
+- The warning about a time limit comes when a quarter of the time is left, and at most an hour before the end.
+- A golden task that is for one person is news only for that person.
+- A shared device can't turn them on, because whoever walks past would read them.
+- An iPhone or iPad only allows them for an app on its home screen, so the switch there says to do that first.
+- When a device's address stops working, the group stops using it. The device gets a new one the next time someone opens Chored there.
+
 ## People and devices
 
 - A personal invite signs one person in on one device. The leader shows it as a code to scan, or sends it as a link.
@@ -164,7 +182,7 @@ The group's Worker keeps everything in one SQLite database, and it makes every c
 
 ```ts
 interface Person { id: string; name: string; face: string; /* a digit that picks the color, and then a picture */ role: 'leader' | 'member'; pin?: string } // the PIN is stored hashed
-interface Device { id: string; secret: string; person?: string; acting?: string; about: string } // a shared device has no person, and remembers who tapped. The secret is stored hashed
+interface Device { id: string; secret: string; person?: string; acting?: string; about: string; push?: string } // a shared device has no person, and remembers who tapped. The secret is stored hashed. `push` is where its notifications go
 
 interface Template { id: string; title: string; icon?: string; reward: number; checked: boolean; schedule: Schedule; missed: 'replace' | 'add' }
 
@@ -207,6 +225,7 @@ interface Ticket { id: string; person: string; item: string; title: string; icon
 - An invite works once and expires after a day. The app then gives the device its own secret, which a leader can cancel.
 - The group's Worker checks the person and their role on every request. Hiding a button is never the only protection.
 - The page contacts only its own address, the installer, Cloudflare, and the group's Worker. It has no analytics or ads.
+- Notifications go through the push service of the company that made the browser, such as Apple, Google, or Mozilla. The group encrypts each one for a single device, so that company sees only that the group sent one, and when. The group makes its own key for this and sends to no other addresses.
 - The leader who owns the Cloudflare account can read and change everything in it. PINs are hashed, but there are only 10,000 of them, so that leader could work one out.
 - A privacy page says all of this in plain words. It opens without a group.
 
@@ -222,12 +241,13 @@ The page changes when we publish it, but a group's Worker changes only when its 
 
 ## Download everything
 
-A leader can save the whole group as one JSON file, from the **Group** tab. It has the settings, people, devices, tasks, repeating tasks, coins, store, tickets, goals, history, and photos. It leaves out PINs, device secrets, and invites. Chored can't load the file back in yet.
+A leader can save the whole group as one JSON file, from the **Group** tab. It has the settings, people, devices, tasks, repeating tasks, coins, store, tickets, goals, history, and photos. It leaves out PINs, device secrets, invites, and what notifications need. Chored can't load the file back in yet.
 
 ## Limits
 
 - Cloudflare's free plan allows 100,000 requests, 5 million rows read, and 100,000 rows written a day for each account. Past any of them, the group gets errors until midnight UTC, not a bill.
 - Showing the group reads about 400 rows after a year of five people doing five tasks a day. It must not grow with the number of tasks ever done.
+- The free plan may allow each run of a Worker only 10 ms of processor time, and sealing a notification takes about 1 ms. The group sends them when it wakes itself up, eight at a time, so they never slow down or fail what someone tapped.
 - An attack on one group's address affects only that group. An attack on the installer stops new setups, and existing groups keep working.
 - Updates reach a group only when its leader approves them, so the page must keep working with older Workers for a while.
 
@@ -249,7 +269,6 @@ A page that opens a new address too early makes the router remember for up to 30
 
 ## Not in version 1
 
-- Notifications. The Worker makes them possible, and they are the first thing to add next.
 - A guide and commands for AI agents
 - Photos as proof that a task is done
 - Penalties
@@ -280,5 +299,5 @@ Each step ends with something to check before the next one starts.
 
 ## Open questions
 
-- Whether the home screen steps work on a real iPhone. They do on an Android phone.
+- Whether the home screen steps and notifications work on a real iPhone. The home screen steps do on an Android phone.
 - Whether the approval screen reads well enough with one permission and a page of explanation before it

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import type { Person, PersonView, Task } from '../shared/api.ts';
 import { doersOf, sharesOf, worthOf } from '../shared/team.ts';
 import { Buddy } from './Buddy.tsx';
@@ -14,6 +14,8 @@ import { en as text } from './text/en.ts';
 
 /** How many repeating tasks the board lists before they show up. */
 const SOON = 5;
+/** The longest wait before looking at the clock again. A browser's timer can't count much further than three weeks. */
+const DAY = 86_400_000;
 
 type Open = { is: 'add' } | { is: 'edit' | 'sendBack' | 'assign' | 'team' | 'divide'; task: Task };
 
@@ -23,6 +25,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 	const [trouble, setTrouble] = useState<Trouble>();
 	const [isBusy, setIsBusy] = useState(false);
 	const close = () => setOpen(undefined);
+	useDueTimes(tasks);
 
 	async function act(route: string, input: object) {
 		setIsBusy(true);
@@ -280,6 +283,24 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 	);
 }
 
+const isPast = (due: string) => new Date(due) <= new Date();
+
+/** Draws the board again whenever a task becomes overdue, because the group sends nothing at that moment. */
+function useDueTimes(tasks: Task[]): void {
+	const [, setLooked] = useState(0);
+	const ahead = tasks.flatMap(({ due }) => (due && !isPast(due) ? [new Date(due).getTime()] : []));
+	const next = ahead.length > 0 ? Math.min(...ahead) : undefined;
+	useEffect(() => {
+		if (!next) return;
+		let timer = 0;
+		const wait = () => {
+			timer = window.setTimeout(() => (Date.now() < next ? wait() : setLooked(next)), Math.min(DAY, next - Date.now()));
+		};
+		wait();
+		return () => clearTimeout(timer);
+	}, [next]);
+}
+
 function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
 	if (count === 0) return null;
 	return (
@@ -301,11 +322,12 @@ interface TaskCardProps {
 }
 
 function TaskCard({ task, pays, status, teamwork, reservedFor, children }: TaskCardProps) {
-	const due = task.due ? new Date(task.due) : undefined;
+	const { due, state } = task;
+	const isLate = due !== null && isPast(due);
 	const details = [
 		reservedFor && text.board.reservedFor(reservedFor),
-		due && (due < new Date() ? text.board.wasDue(due) : text.board.due(due)),
-		task.state.is === 'open' && task.minutes && text.board.limit(text.duration(task.minutes)),
+		due && (isLate ? text.board.wasDue : text.board.due)(new Date(due)),
+		state.is === 'open' && task.minutes && text.board.limit(text.duration(task.minutes)),
 		teamwork,
 	].filter(Boolean);
 	return (
@@ -318,12 +340,14 @@ function TaskCard({ task, pays, status, teamwork, reservedFor, children }: TaskC
 			<Icon icon={task.icon} />
 			<div>
 				<strong>{task.title}</strong>
+				{/* Once it is done, being late is over. */}
+				{isLate && (state.is === 'open' || state.is === 'claimed') && <span className="late">{text.board.late}</span>}
 				{task.golden && <small className="note">{text.board.golden}</small>}
 				{status?.trim() && <small>{status}</small>}
 				{details.length > 0 && <small>{details.join(' · ')}</small>}
 				{task.note && <small className="note">{task.note}</small>}
 			</div>
-			{task.state.is !== 'suggested' && <Coins amount={pays} />}
+			{state.is !== 'suggested' && <Coins amount={pays} />}
 			<div className="actions">{children}</div>
 		</li>
 	);

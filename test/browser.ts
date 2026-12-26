@@ -600,13 +600,31 @@ try {
 	await titled(laptop, 'Hi, Dad');
 
 	const lawn = (page: Page) => page.getByRole('listitem').filter({ hasText: 'Mow the lawn' });
-	await press(laptop, 'Add a task');
-	await laptop.getByLabel('Task', { exact: true }).fill('Mow the lawn');
-	await laptop.getByText('More options').click();
-	await laptop.getByLabel('Note').fill('All of it');
-	await press(laptop, 'Add');
-	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
-	await lawn(icon).waitFor();
+	const plants = (page: Page) => page.getByRole('listitem').filter({ hasText: 'Water the plants' });
+	for (const [name, hours] of [['Mow the lawn', -1], ['Water the plants', 1]] as const) {
+		const due = Date.now() + hours * 3_600_000 - new Date().getTimezoneOffset() * 60_000;
+		await press(laptop, 'Add a task');
+		await laptop.getByLabel('Task', { exact: true }).fill(name);
+		await laptop.getByText('More options').click();
+		await laptop.getByLabel('Due', { exact: true }).fill(new Date(due).toISOString().slice(0, 16));
+		await laptop.getByLabel('Make it golden').setChecked(hours < 0);
+		await press(laptop, 'Add');
+		await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+	}
+	await icon.clock.install();
+	await icon.reload();
+	await lawn(icon).getByText('Overdue').waitFor();
+	await plants(icon).getByRole('button', { name: 'Claim' }).click();
+	await plants(icon).getByRole('button', { name: 'Done' }).waitFor();
+	assert.equal(await plants(icon).getByText('Overdue').count(), 0);
+	await icon.clock.fastForward('02:00:00');
+	await plants(icon).getByText('Overdue').waitFor();
+	await shot(icon, 'overdue');
+	await icon.emulateMedia({ colorScheme: 'dark' });
+	await shot(icon, 'overdueDark');
+	await plants(icon).getByRole('button', { name: 'Done' }).click();
+	await plants(icon).getByText('Waiting for a leader').waitFor();
+	assert.equal(await plants(icon).getByText('Overdue').count(), 0, 'a task that is done is no longer overdue');
 
 	await lawn(laptop).getByRole('button', { name: 'Edit' }).click();
 	await laptop.getByLabel('Note').fill('Only the front');

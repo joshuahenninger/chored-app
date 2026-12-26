@@ -257,7 +257,6 @@ export const en = {
 		store: 'Store',
 		group: 'Group',
 		history: 'History',
-		done: "I'm done",
 	},
 
 	signOut: {

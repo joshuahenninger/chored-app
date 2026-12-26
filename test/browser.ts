@@ -239,7 +239,7 @@ try {
 	await says(tablet, "That's not the PIN");
 	await tablet.getByLabel('Your PIN').pressSequentially('2468');
 	await titled(tablet, 'Hi, Dad');
-	await press(tablet, "I'm done");
+	await press(tablet, 'Sign out');
 	await press(tablet, 'Sam');
 	await titled(tablet, 'Hi, Sam');
 
@@ -658,13 +658,14 @@ try {
 	await titled(icon, 'Hi, Dad');
 	await press(icon, 'You and this device');
 	await icon.getByRole('link', { name: 'Privacy' }).waitFor();
-	assert.equal(await icon.getByRole('button', { name: /PIN|^Sign out/ }).count(), 0, "someone else's device has nothing of theirs to change");
-	await press(icon, 'Close');
-	await press(icon, "I'm done");
+	assert.equal(await icon.getByRole('button', { name: /PIN|Notifications/ }).count(), 0, "someone else's device has nothing of theirs to change");
+	await shot(icon, 'youBorrowed');
+	await icon.getByRole('dialog').getByRole('button', { name: /^Sign out/ }).click();
+	await titled(icon, "Who's here?");
 	await press(icon, 'Sam');
 	await icon.getByLabel('Your PIN').pressSequentially('1357');
 	await titled(icon, 'Hi, Sam');
-	assert.equal(await icon.getByRole('button', { name: "I'm done" }).count(), 0, 'their own device is theirs again');
+	assert.equal(await icon.getByRole('button', { name: 'Sign out' }).count(), 0, 'their own device is theirs again, with signing out only behind their face');
 
 	const old = { is: 'person', you: { id: 'x', name: 'Dad', face: '0🦊', role: 'leader', hasPin: false }, isShared: false, people: [], devices: [] };
 	await newPhone.context().route('https://*.workers.dev/**', (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' }, json: old }));

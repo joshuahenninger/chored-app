@@ -149,6 +149,18 @@ test('someone who signs out leaves their device to everyone, and their PIN makes
 	expect((await call(dad, 'GET /group')).body).toMatchObject({ is: 'person', you: { name: 'Dad' } });
 });
 
+test('leaders and members take turns on a device that its owner signed out of', async () => {
+	const [mom, sam, kim] = [await add('Mom', 'leader'), await add('Sam'), await add('Kim')];
+	await lead('POST /people/pin', { person: mom.id, pin: '1357' });
+	await lead('POST /people/pin', { person: sam.id, pin: '8642' });
+	await lead('POST /pin', { pin: '2468' });
+	await call(dad, 'POST /sign-out');
+	for (const [person, pin, role] of [[mom, '1357', 'leader'], [sam, '8642', 'member'], [kim, undefined, 'member'], [mom, '1357', 'leader']] as const) {
+		expect((await call(dad, 'POST /tap', { person: person.id, ...(pin && { pin }) })).body).toMatchObject({ isShared: true, you: { name: person.name, role } });
+		expect((await call(dad, 'POST /leave')).body.is).toBe('faces');
+	}
+});
+
 test('someone who borrows a device can do nothing that is for its owner', async () => {
 	const sam = await add('Sam');
 	const address = cloudflare.push.subscribe((await call(dad, 'GET /push/key')).body.key);

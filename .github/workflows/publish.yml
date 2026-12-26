@@ -1,4 +1,4 @@
-name: Publish the page
+name: Publish Chored
 
 on:
   push:
@@ -24,6 +24,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # The page offers leaders an update as soon as it knows of one, so the installer has to have it first.
+      - run: node tools/publishInstaller.ts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -1,5 +1,6 @@
 // Puts the installer in Chored's own Cloudflare account. Groups get the group Worker that is inside it.
-// Usage: node tools/publishInstaller.ts <file holding an API token>
+// GitHub Actions runs it before it publishes the page, with the token in CLOUDFLARE_API_TOKEN.
+// To run it by hand: node tools/publishInstaller.ts <file holding an API token>
 import { readFile } from 'node:fs/promises';
 import { buildInstaller } from './workers.ts';
 
@@ -8,8 +9,8 @@ const NAME = 'chored-installer';
 const PAGE_ORIGIN = 'https://chored.app';
 
 const [tokenFile] = process.argv.slice(2);
-if (!tokenFile) throw new Error('Name the file that holds the API token.');
-const token = (await readFile(tokenFile, 'utf8')).trim();
+const token = (tokenFile ? await readFile(tokenFile, 'utf8') : process.env.CLOUDFLARE_API_TOKEN)?.trim();
+if (!token) throw new Error('Name the file that holds the API token, or set CLOUDFLARE_API_TOKEN.');
 
 async function call<Result>(method: string, path: string, body?: FormData | object): Promise<Result> {
 	const isForm = body instanceof FormData;

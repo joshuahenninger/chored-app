@@ -49,6 +49,37 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 	);
 }
 
+interface QuestionProps {
+	title: string;
+	yes: string;
+	/** Does it, and closes the question when that worked. */
+	onYes: () => Promise<Trouble | undefined>;
+	onClose: () => void;
+	children: ReactNode;
+}
+
+/** Asks before something that is hard to take back. */
+export function Question({ title, yes, onYes, onClose, children }: QuestionProps) {
+	const [trouble, setTrouble] = useState<Trouble>();
+	const [isBusy, setIsBusy] = useState(false);
+
+	async function answer() {
+		setIsBusy(true);
+		setTrouble(await onYes());
+		setIsBusy(false);
+	}
+
+	return (
+		<Sheet title={title} onClose={onClose}>
+			<TroubleNote trouble={trouble} />
+			{children}
+			<button disabled={isBusy} onClick={() => void answer()}>
+				{yes}
+			</button>
+		</Sheet>
+	);
+}
+
 /** Asks for a name and a face, and for a role when `person` says there is one to choose. */
 export function PersonForm({ person, submit, onSubmit }: { person?: PersonDetails; submit: string; onSubmit: Act<PersonDetails> }) {
 	const [name, setName] = useState(person?.name ?? '');

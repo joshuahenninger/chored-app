@@ -255,7 +255,8 @@ export const en = {
 		editTitle: (name: string) => `Edit ${name}`,
 		pin: 'PIN',
 		remove: (name: string) => `Remove ${name}`,
-		confirmRemove: (name: string) => `Remove ${name} from the group? Their devices are disconnected, and any tasks they have go back to the board unpaid. Check their finished tasks first.`,
+		removeTitle: (name: string) => `Remove ${name} from the group?`,
+		removeMeans: 'Their devices are disconnected, and any tasks they have go back to the board unpaid. Check their finished tasks first.',
 	},
 
 	adjust: {
@@ -284,7 +285,9 @@ export const en = {
 		noLimit: 'No limit',
 
 		buy: 'Buy',
-		confirm: (title: string, price: string, left: number) => `Buy "${title}" for ${price}? You'll have ${left.toLocaleString('en')} left.`,
+		buyTitle: (title: string) => `Buy "${title}"?`,
+		buyMeans: (price: string, left: number) => `It costs ${price}. You'll have ${left.toLocaleString('en')} left.`,
+		buyIt: 'Buy it',
 		soldOut: 'Sold out',
 		weekDone: 'No more until Sunday',
 		toGo: (amount: number) => `${amount.toLocaleString('en')} more to go`,
@@ -422,6 +425,7 @@ export const en = {
 		edit: 'Edit the task',
 		remove: 'Delete the task',
 		name: 'Task',
+		again: 'Tasks you added before',
 		reward: 'Reward',
 		more: 'More options',
 		note: 'Note',
@@ -465,8 +469,9 @@ export const en = {
 		isThis: 'This device',
 		seen: (date: Date) => `Last used ${date.toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}`,
 		disconnect: 'Disconnect',
-		confirm: (owner: string, about: string) => `Disconnect this device? (${owner}: ${about}) It will need a new invite.`,
-		confirmThis: 'Disconnect the device you are using now? It will need a new invite.',
+		disconnectTitle: 'Disconnect this device?',
+		disconnectMeans: 'It will need a new invite.',
+		disconnectThisMeans: 'You are using it now. It will need a new invite.',
 		addShared: 'Add a shared device',
 	},
 

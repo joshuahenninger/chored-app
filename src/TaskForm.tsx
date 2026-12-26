@@ -1,11 +1,14 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import type { LeaderView, Person, RememberedTask, Schedule, Task, Template } from '../shared/api.ts';
+import { Icon } from './Face.tsx';
 import { type Act, TroubleNote } from './forms.tsx';
 import type { Trouble } from './group.ts';
 import { IconField } from './Picker.tsx';
 import { suggestEmoji } from './text/emoji.ts';
 import { en as text } from './text/en.ts';
 
+/** How many earlier tasks to offer under the name. */
+const MOST_AGAIN = 4;
 const LIMITS = [15, 30, 60, 120, 240, 1440, 4320];
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 
@@ -82,7 +85,6 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 	const [isMoreOpen, setIsMoreOpen] = useState(Boolean(given && (given.note || task?.due || task?.golden || given.minutes || given.reserved)));
 	const [trouble, setTrouble] = useState<Trouble>();
 	const [isBusy, setIsBusy] = useState(false);
-	const names = useId();
 	const repeats = repeat.repeat !== 'never';
 	const isImpossible = (repeat.repeat === 'week' && repeat.days.length === 0) || (repeats && isDueTooEarly(repeat));
 
@@ -108,6 +110,9 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 		if (before.note || before.minutes || before.reserved) setIsMoreOpen(true);
 	}
 
+	const typed = title.trim().toLowerCase();
+	const again = given ? [] : lead.remembered.filter((known) => known.title.toLowerCase().includes(typed) && known.title.toLowerCase() !== typed).slice(0, MOST_AGAIN);
+
 	async function save(event: FormEvent) {
 		event.preventDefault();
 		setIsBusy(true);
@@ -123,13 +128,20 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 			<TroubleNote trouble={trouble} />
 			<label>
 				{text.task.name}
-				<input value={title} onChange={(event) => typeTitle(event.target.value)} list={names} maxLength={80} required pattern=".*\S.*" autoComplete="off" autoFocus />
+				<input value={title} onChange={(event) => typeTitle(event.target.value)} maxLength={80} required pattern=".*\S.*" autoComplete="off" autoFocus />
 			</label>
-			<datalist id={names}>
-				{lead.remembered.map((known) => (
-					<option key={known.title} value={known.title} />
-				))}
-			</datalist>
+			{again.length > 0 && (
+				<ul className="again" aria-label={text.task.again}>
+					{again.map((known) => (
+						<li key={known.title}>
+							<button type="button" className="small" onClick={() => typeTitle(known.title)}>
+								<Icon icon={known.icon} />
+								{known.title}
+							</button>
+						</li>
+					))}
+				</ul>
+			)}
 			<IconField
 				icon={icon}
 				onPick={(picked) => {

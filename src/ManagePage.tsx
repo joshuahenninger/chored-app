@@ -4,14 +4,14 @@ import type { Device, GroupSettings, LeaderView, Person, PersonView, Template } 
 import { ExtrasForm, GoalForm } from './ExtrasForms.tsx';
 import { Coins } from './Coins.tsx';
 import { Face, Icon, randomFace } from './Face.tsx';
-import { type Act, PersonForm, PinForm, Sheet, TroubleNote } from './forms.tsx';
+import { type Act, PersonForm, PinForm, Question, Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
 import { inviteLink } from './invite.ts';
 import { TaskForm } from './TaskForm.tsx';
 import { en as text } from './text/en.ts';
 
-type Open = { is: 'add' } | { is: 'edit'; person: Person } | { is: 'pin'; person: Person } | { is: 'invite'; person: Person | null } | { is: 'coins'; person: Person } | { is: 'goal' } | { is: 'template'; template: Template };
+type Open = { is: 'add' } | { is: 'edit'; person: Person } | { is: 'remove'; person: Person } | { is: 'pin'; person: Person } | { is: 'invite'; person: Person | null } | { is: 'coins'; person: Person } | { is: 'goal' } | { is: 'template'; template: Template };
 
 /** Where leaders look after the people, the devices, and the settings. */
 export function ManagePage({ view, lead, group, change }: { view: PersonView; lead: LeaderView; group: SavedGroup; change: Change }) {
@@ -117,12 +117,22 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 						<button
 							type="button"
 							className="plain"
-							onClick={() => confirm(text.people.confirmRemove(open.person.name)) && void save('POST /people/remove', { person: open.person.id })}
+							onClick={() => setOpen({ is: 'remove', person: open.person })}
 						>
 							{text.people.remove(open.person.name)}
 						</button>
 					)}
 				</Sheet>
+			)}
+			{open?.is === 'remove' && (
+				<Question
+					title={text.people.removeTitle(open.person.name)}
+					yes={text.people.remove(open.person.name)}
+					onYes={() => save('POST /people/remove', { person: open.person.id })}
+					onClose={close}
+				>
+					<p>{text.people.removeMeans}</p>
+				</Question>
 			)}
 			{open?.is === 'pin' && (
 				<Sheet title={text.pin.title(open.person.name)} onClose={close}>
@@ -280,34 +290,40 @@ function Download({ group }: { group: SavedGroup }) {
 }
 
 function Devices({ devices, people, change, onShare }: { devices: Device[]; people: Person[]; change: Change; onShare: () => void }) {
-	const [trouble, setTrouble] = useState<Trouble>();
-	const disconnect: Act<Device> = ({ id }) => change('POST /devices/disconnect', { device: id });
+	const [leaving, setLeaving] = useState<Device>();
+	const ownerOf = (device: Device) => people.find(({ id }) => id === device.person)?.name ?? text.devices.everyone;
+
+	async function disconnect({ id }: Device) {
+		const trouble = await change('POST /devices/disconnect', { device: id });
+		if (!trouble) setLeaving(undefined);
+		return trouble;
+	}
+
 	return (
 		<section>
 			<h2>{text.devices.title}</h2>
-			<TroubleNote trouble={trouble} />
 			<ul className="list">
-				{devices.map((device) => {
-					const owner = people.find(({ id }) => id === device.person)?.name ?? text.devices.everyone;
-					return (
-						<li key={device.id}>
-							<div>
-								<strong>{text.devices.name(owner, device.about)}</strong>
-								<small>{device.isThis ? text.devices.isThis : text.devices.seen(new Date(device.seen))}</small>
-							</div>
-							<button
-								className="small"
-								onClick={async () => {
-									if (confirm(device.isThis ? text.devices.confirmThis : text.devices.confirm(owner, device.about))) setTrouble(await disconnect(device));
-								}}
-							>
-								{text.devices.disconnect}
-							</button>
-						</li>
-					);
-				})}
+				{devices.map((device) => (
+					<li key={device.id}>
+						<div>
+							<strong>{text.devices.name(ownerOf(device), device.about)}</strong>
+							<small>{device.isThis ? text.devices.isThis : text.devices.seen(new Date(device.seen))}</small>
+						</div>
+						<button className="small" onClick={() => setLeaving(device)}>
+							{text.devices.disconnect}
+						</button>
+					</li>
+				))}
 			</ul>
 			<button onClick={onShare}>{text.devices.addShared}</button>
+			{leaving && (
+				<Question title={text.devices.disconnectTitle} yes={text.devices.disconnect} onYes={() => disconnect(leaving)} onClose={() => setLeaving(undefined)}>
+					<p>
+						<strong>{text.devices.name(ownerOf(leaving), leaving.about)}</strong>
+					</p>
+					<p>{leaving.isThis ? text.devices.disconnectThisMeans : text.devices.disconnectMeans}</p>
+				</Question>
+			)}
 		</section>
 	);
 }

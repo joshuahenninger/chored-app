@@ -2,7 +2,7 @@ import { type FormEvent, useContext, useState } from 'react';
 import type { PersonView, StoreItem } from '../shared/api.ts';
 import { Coins, CurrencyContext } from './Coins.tsx';
 import { Icon } from './Face.tsx';
-import { type Act, Sheet, TroubleNote } from './forms.tsx';
+import { type Act, Question, Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
 import type { Trouble } from './group.ts';
 import { IconField } from './Picker.tsx';
@@ -17,6 +17,7 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 	const { you, coins, store, lead } = view;
 	const currency = useContext(CurrencyContext);
 	const [open, setOpen] = useState<{ item?: StoreItem }>();
+	const [buying, setBuying] = useState<StoreItem>();
 	const [trouble, setTrouble] = useState<Trouble>();
 	const [isBusy, setIsBusy] = useState(false);
 	const tickets = view.tickets.filter(({ person }) => person === you.id);
@@ -31,6 +32,12 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 	async function save(route: string, input: object) {
 		const problem = await change(route, input);
 		if (!problem) setOpen(undefined);
+		return problem;
+	}
+
+	async function buy({ id, price }: StoreItem) {
+		const problem = await change('POST /items/buy', { item: id, price });
+		if (!problem) setBuying(undefined);
 		return problem;
 	}
 
@@ -100,11 +107,7 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 								</div>
 								<Coins amount={price} />
 								<div className="actions">
-									<button
-										className="small go"
-										disabled={isBusy || why !== undefined}
-										onClick={() => confirm(text.store.confirm(title, text.coins(price, currency.name), coins - price)) && void act('POST /items/buy', { item: id, price })}
-									>
+									<button className="small go" disabled={why !== undefined} onClick={() => setBuying(item)}>
 										{text.store.buy}
 									</button>
 									{lead && (
@@ -119,6 +122,11 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 				</ul>
 			</section>
 
+			{buying && (
+				<Question title={text.store.buyTitle(buying.title)} yes={text.store.buyIt} onYes={() => buy(buying)} onClose={() => setBuying(undefined)}>
+					<p>{text.store.buyMeans(text.coins(buying.price, currency.name), coins - buying.price)}</p>
+				</Question>
+			)}
 			{open && (
 				<Sheet title={open.item ? text.store.edit : text.store.add} onClose={() => setOpen(undefined)}>
 					<ItemForm

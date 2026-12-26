@@ -239,12 +239,18 @@ try {
 	await dishes(phone).waitFor({ state: 'detached' });
 
 	await press(laptop, 'Add a task');
-	await laptop.getByLabel('Task', { exact: true }).fill('dishes');
-	assert.equal(await laptop.getByLabel('Reward').inputValue(), '8', 'a name brings back its latest reward');
+	await shot(laptop, 'again');
+	await laptop.getByLabel('Task', { exact: true }).fill('dish');
+	await press(laptop, 'Dishes');
+	assert.equal(await laptop.getByLabel('Reward').inputValue(), '8', 'an earlier task brings back its latest reward');
 	assert.equal(await laptop.getByLabel('Note').inputValue(), 'The pans too', 'and its note');
 	await laptop.getByLabel('Task', { exact: true }).fill('Feed the cat');
 	assert.equal(await laptop.getByLabel('Reward').inputValue(), '5');
-	await laptop.getByRole('combobox', { name: /^Repeat/ }).selectOption('Every day');
+	await laptop.getByRole('combobox', { name: /^Repeat/ }).click();
+	await shot(laptop, 'menu');
+	await laptop.getByRole('option', { name: 'Every day' }).click();
+	await laptop.getByLabel('Shows up at').waitFor();
+	await laptop.getByRole('option').first().waitFor({ state: 'hidden' });
 	await laptop.getByLabel('Shows up at').fill('00:00');
 	await shot(laptop, 'repeat');
 	await press(laptop, 'Add');
@@ -262,11 +268,10 @@ try {
 	await press(laptop, 'Add');
 	await press(phone, 'Store');
 	const movie = (page: Page) => page.getByRole('listitem').filter({ hasText: 'Pick the movie' });
-	phone.once('dialog', (dialog) => {
-		assert.equal(dialog.message(), 'Buy "Pick the movie" for 6 coins? You\'ll have 2 left.');
-		return dialog.accept();
-	});
 	await movie(phone).getByRole('button', { name: 'Buy' }).click();
+	await phone.getByText("It costs 6 coins. You'll have 2 left.").waitFor();
+	await shot(phone, 'buy');
+	await press(phone, 'Buy it');
 	await phone.getByText('4 more to go').waitFor();
 	await press(phone, 'Use it');
 	await press(laptop, 'Board');
@@ -393,8 +398,8 @@ try {
 	await icon.getByRole('link', { name: 'Back to Chored' }).click();
 	await titled(icon, 'Hi, Sam');
 
-	laptop.once('dialog', (dialog) => dialog.accept());
 	await laptop.getByRole('listitem').filter({ hasText: 'Sam: ' }).first().getByRole('button', { name: 'Disconnect' }).click();
+	await laptop.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
 	await titled(phone, "This device isn't connected");
 
 	const newPhone = await newDevice();

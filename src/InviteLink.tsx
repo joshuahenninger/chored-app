@@ -11,13 +11,15 @@ export function InviteLink({ group, person }: { group: SavedGroup; person: Perso
 	const [link, setLink] = useState<string>();
 	const [trouble, setTrouble] = useState<Trouble>();
 	const [isCopied, setIsCopied] = useState(false);
+	// Every invite brings a new view with a new `person` in it, so only the id says whether this needs another one.
+	const id = person?.id ?? null;
 
 	useEffect(() => {
-		void ask<{ invite: string }>(group, 'POST /invites', { person: person?.id ?? null }).then((answer) => {
+		void ask<{ invite: string }>(group, 'POST /invites', { person: id }).then((answer) => {
 			if ('ok' in answer) setLink(inviteLink({ url: group.url, secret: answer.ok.invite }));
 			else setTrouble(answer.problem);
 		});
-	}, [group, person]);
+	}, [group, id]);
 
 	if (!link) return <TroubleNote trouble={trouble} />;
 	return (

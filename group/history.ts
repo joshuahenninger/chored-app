@@ -74,6 +74,11 @@ const PAGE = 50;
 
 /** What leaders see in the history. */
 const SHOWN: Partial<Record<Happening, HistoryEntry['is']>> = {
+	'task claimed': 'claimed',
+	'task given back': 'returned',
+	'task ran out of time': 'ranOut',
+	'task assigned': 'assigned',
+	'task freed': 'freed',
 	'task paid': 'paid',
 	'task missed': 'missed',
 	'ticket bought': 'bought',
@@ -120,7 +125,7 @@ export class History {
 				const { title, note, icon, doneAt }: { title?: string; note?: string | null; icon?: string | null; doneAt?: string } = JSON.parse(details);
 				return {
 					id,
-					at: doneAt ?? new Date(at).toISOString(),
+					at: (what === 'task paid' && doneAt) || new Date(at).toISOString(),
 					is: SHOWN[what] ?? 'adjusted',
 					title: title ?? note ?? null,
 					icon: icon ?? null,

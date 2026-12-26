@@ -1,6 +1,6 @@
 // Every word the app shows, in English.
 
-import type { Schedule } from '../../shared/api.ts';
+import type { HistoryEntry, Schedule } from '../../shared/api.ts';
 import { countCoins, countTime } from '../../shared/words.ts';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -372,14 +372,30 @@ export const en = {
 
 	history: {
 		title: 'History',
-		nothing: 'Finished tasks and purchases show up here.',
+		nothing: 'What people do with tasks, coins, and tickets shows up here.',
 		adjusted: 'From a leader',
 		older: 'Show older',
 		day: (date: Date) => date.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
-		entry: (is: 'paid' | 'bought' | 'given' | 'refunded' | 'adjusted', name: string, by: string | null, date: Date) => {
-			const what = { paid: 'did it', bought: 'bought it', given: 'used the ticket', refunded: 'got a refund', adjusted: '' }[is];
-			const who = by && { paid: `Checked by ${by}`, bought: '', given: `Given by ${by}`, refunded: `Refunded by ${by}`, adjusted: `Changed by ${by}` }[is];
-			return `${`${name} ${what}`.trim()}, ${date.toLocaleTimeString('en', { timeStyle: 'short' })}${who ? `. ${who}` : ''}`;
+		entry: (is: Exclude<HistoryEntry['is'], 'missed'>, name: string, by: string | null, date: Date) => {
+			const what = {
+				claimed: `${name} claimed it`,
+				returned: `${name} gave it back`,
+				ranOut: `${name} ran out of time`,
+				assigned: by ? `${by} gave it to ${name}` : `${name} took it`,
+				freed: by ? `${by} took it back from ${name}` : `${name} gave it back`,
+				paid: `${name} did it`,
+				bought: `${name} bought it`,
+				given: `${name} used the ticket`,
+				refunded: `${name} got a refund`,
+				adjusted: name,
+			}[is];
+			const more: Partial<Record<HistoryEntry['is'], string | null>> = {
+				paid: by && `Checked by ${by}`,
+				given: by && `Given by ${by}`,
+				refunded: by && `Refunded by ${by}`,
+				adjusted: by && `Changed by ${by}`,
+			};
+			return `${what}, ${date.toLocaleTimeString('en', { timeStyle: 'short' })}${more[is] ? `. ${more[is]}` : ''}`;
 		},
 		missed: (name: string | null) => (name ? `${name} missed it` : 'Nobody did it'),
 	},

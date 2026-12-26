@@ -9,7 +9,10 @@ import { en as text } from './text/en.ts';
 /** How many entries the group sends at a time. */
 const PAGE = 50;
 
-/** What was finished, bought and given. Only leaders have it. */
+/** The entries that show how many coins someone got or spent. */
+const WITH_COINS: HistoryEntry['is'][] = ['paid', 'bought', 'refunded', 'adjusted'];
+
+/** What everyone did with tasks, tickets and coins. Only leaders have it. */
 export function HistoryPage({ group, version }: { group: SavedGroup; version: number }) {
 	const [entries, setEntries] = useState<HistoryEntry[]>();
 	const [hasMore, setHasMore] = useState(false);
@@ -38,7 +41,8 @@ export function HistoryPage({ group, version }: { group: SavedGroup; version: nu
 	}
 
 	const days = new Map<string, HistoryEntry[]>();
-	for (const entry of entries ?? []) {
+	// A task that a leader approved later belongs where it was finished, among what happened then.
+	for (const entry of [...(entries ?? [])].sort((one, other) => Date.parse(other.at) - Date.parse(one.at))) {
 		const day = text.history.day(new Date(entry.at));
 		days.set(day, [...(days.get(day) ?? []), entry]);
 	}
@@ -58,7 +62,7 @@ export function HistoryPage({ group, version }: { group: SavedGroup; version: nu
 									<strong>{title ?? text.history.adjusted}</strong>
 									<small>{is === 'missed' ? text.history.missed(person) : text.history.entry(is, person ?? '', by, new Date(at))}</small>
 								</div>
-								{is !== 'missed' && is !== 'given' && <Coins amount={amount} />}
+								{WITH_COINS.includes(is) && <Coins amount={amount} />}
 							</li>
 						))}
 					</ul>

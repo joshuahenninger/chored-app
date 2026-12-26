@@ -221,10 +221,10 @@ function RepeatPicker({ fields, mustRepeat, onChange }: { fields: RepeatFields; 
 				</select>
 			</label>
 			{repeat !== 'never' && (
-				<div className="repeat">
+				<div className="inside">
 					{repeat === 'week' && (
 						<>
-							<fieldset className="days">
+							<fieldset className="chips">
 								<legend>{text.repeat.days}</legend>
 								{EVERY_DAY.map((weekday) => (
 									<label key={weekday}>

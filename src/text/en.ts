@@ -385,12 +385,47 @@ export const en = {
 
 	history: {
 		title: 'History',
-		nothing: 'What people do with tasks, coins, and tickets shows up here.',
-		adjusted: 'From a leader',
+		nothing: 'What happens in the group shows up here.',
+		about: ({ is, title, person }: HistoryEntry) => {
+			if (is === 'settings') return 'Settings';
+			if (is === 'extras') return 'Extras';
+			return title ?? (is === 'adjusted' ? 'From a leader' : (person ?? 'Shared device'));
+		},
+		was: (name: string) => `Called ${name} before`,
+		now: 'and now',
 		older: 'Show older',
 		day: (date: Date) => date.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
 		entry: (is: Exclude<HistoryEntry['is'], 'missed'>, name: string, helpers: string[], by: string | null, date: Date) => {
+			const who = by ?? name;
 			const what = {
+				suggested: `${who} suggested it`,
+				added: `${who} added it`,
+				edited: `${who} changed it`,
+				deleted: `${who} deleted it`,
+				sentBack: by ? `${by} sent it back to ${name}` : `${name} sent it back`,
+				repeatAdded: `${who} set it to repeat`,
+				repeatEdited: `${who} changed it for every time it repeats`,
+				repeatDeleted: `${who} stopped repeating it`,
+				itemAdded: `${who} added it to the store`,
+				itemEdited: `${who} changed it in the store`,
+				itemDeleted: `${who} took it out of the store`,
+				declined: by ? `${by} told ${name} not today` : `${name} kept the ticket`,
+				personAdded: by ? `${by} added them to the group` : 'Joined by setting up the group',
+				personEdited: by ? `${by} changed their name or picture` : 'Changed their own name or picture',
+				madeLeader: `${who} made them a leader`,
+				madeMember: by ? `${by} made them a member` : 'Stopped being a leader',
+				personRemoved: `${who} removed them from the group`,
+				pinSet: by ? `${by} set their PIN` : 'Set their own PIN',
+				pinRemoved: by ? `${by} removed their PIN` : 'Removed their own PIN',
+				invited: by ? `${by} made an invite` : 'Made an invite for another device',
+				connected: name ? `${name} connected it` : 'Connected as a shared device',
+				disconnected: by ? `${by} disconnected ${name ? `${name}'s` : 'this shared'} device` : `${name} disconnected it`,
+				settings: `${who} changed them`,
+				extras: `${who} changed them`,
+				goalSet: `${who} made it the group goal`,
+				goalEdited: `${who} changed the group goal`,
+				goalReached: 'The group reached it',
+				goalEnded: `${who} ended the group goal`,
 				claimed: `${name} claimed it`,
 				returned: `${name} gave it back`,
 				ranOut: `${name} ran out of time`,

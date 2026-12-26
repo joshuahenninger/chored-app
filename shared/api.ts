@@ -150,7 +150,7 @@ export interface Ticket {
 	wasDeclined: boolean;
 }
 
-/** Something that happened to a task, a ticket, or someone's coins. Only leaders see these. */
+/** Something that happened in the group. Only leaders see these. */
 export interface HistoryEntry {
 	id: number;
 	/** For a task that paid, when it was finished and not when it was checked. */
@@ -172,8 +172,38 @@ export interface HistoryEntry {
 		| 'bought'
 		| 'given'
 		| 'refunded'
-		| 'adjusted';
-	/** What it was. For coins that a leader gave or took, their reason. */
+		| 'declined'
+		| 'adjusted'
+		| 'suggested'
+		| 'added'
+		| 'edited'
+		| 'deleted'
+		| 'sentBack'
+		/** These three are about a repeating task, and the ones after that about the store. */
+		| 'repeatAdded'
+		| 'repeatEdited'
+		| 'repeatDeleted'
+		| 'itemAdded'
+		| 'itemEdited'
+		| 'itemDeleted'
+		| 'personAdded'
+		| 'personEdited'
+		| 'madeLeader'
+		| 'madeMember'
+		| 'personRemoved'
+		| 'pinSet'
+		| 'pinRemoved'
+		| 'invited'
+		/** A device was connected or disconnected. */
+		| 'connected'
+		| 'disconnected'
+		| 'settings'
+		| 'extras'
+		| 'goalSet'
+		| 'goalEdited'
+		| 'goalReached'
+		| 'goalEnded';
+	/** What it was. For coins that a leader gave or took, their reason. Nothing, when it is about a person or the settings. */
 	title: string | null;
 	icon: string | null;
 	/** Whose it was. For a missed task, whom it was for, if anyone. */
@@ -184,6 +214,10 @@ export interface HistoryEntry {
 	by: string | null;
 	/** How many coins the person got. It is below zero when they spent some. */
 	amount: number;
+	/** What a change renamed it from. */
+	was?: string | null;
+	/** What something pays or costs, or what a goal takes, when someone added, changed or deleted it. `before` is only there when a change made it different. */
+	worth?: { now: number; before: number | null } | null;
 }
 
 export interface Currency {
@@ -264,7 +298,7 @@ export interface PersonView {
 }
 
 /** What this version of the group Worker can do. It goes up with every change that the page can notice. */
-export const ABILITY = 13;
+export const ABILITY = 14;
 
 /** What a group shows whoever is asking. A later view has a higher `version`. */
 export type GroupView = { ability: number; version: number } & (

@@ -496,7 +496,7 @@ export class Group extends DurableObject<Env> {
 		if (face.slice(1) !== before.face.slice(1)) this.pictures.forgetFace(before.face);
 		// A face without a PIN may be open on a shared device, and must not become a leader there.
 		if (role !== before.role) this.records.endActing(before.id);
-		this.history.add({ what: 'person edited', by, person: before.id, details: { name, face, role, was: before.name } });
+		this.history.add({ what: 'person edited', by, person: before.id, details: { name, face, role, was: before.name, wasRole: before.role } });
 	}
 }
 

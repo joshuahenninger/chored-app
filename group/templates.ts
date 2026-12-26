@@ -63,15 +63,15 @@ export class Templates {
 
 	/** Changes the tasks a template adds from now on. The ones it already added stay as they are. */
 	edit(id: string, details: TemplateDetails, by: string): void {
-		this.find(id);
+		const { title, reward } = this.find(id);
 		this.save(id, details, nextTurn(details.schedule, Date.now(), this.zone()));
-		this.history.add({ what: 'template edited', by, person: details.reserved, about: id, details });
+		this.history.add({ what: 'template edited', by, person: details.reserved, about: id, details: { ...details, before: { title, reward } } });
 	}
 
 	remove(id: string, by: string): void {
-		const { title } = this.find(id);
+		const { title, icon, reward } = this.find(id);
 		this.sql.exec('DELETE FROM templates WHERE id = ?', id);
-		this.history.add({ what: 'template deleted', by, about: id, details: { title } });
+		this.history.add({ what: 'template deleted', by, about: id, details: { title, icon, reward } });
 	}
 
 	/** Opens a person's own templates to anyone. */

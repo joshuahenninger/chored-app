@@ -23,7 +23,8 @@ type Send = (path: string, init: { method: string; headers: Record<string, strin
 async function passTo(send: Send, route: Route) {
 	const request = route.request();
 	const body = request.postData();
-	const answer = await send(new URL(request.url()).pathname, { method: request.method(), headers: await request.allHeaders(), ...(body ? { body } : {}) });
+	const { pathname, search } = new URL(request.url());
+	const answer = await send(pathname + search, { method: request.method(), headers: await request.allHeaders(), ...(body ? { body } : {}) });
 	const bytes = Buffer.from(await answer.arrayBuffer());
 	const isJson = answer.headers.get('content-type')?.includes('json');
 	await route.fulfill({ status: answer.status, headers: Object.fromEntries(answer.headers), body: isJson ? aged(bytes.toString()) : bytes });
@@ -532,7 +533,14 @@ try {
 	for (const what of ['Sam claimed it', 'Sam added Dad to the team', 'Dad left the team', 'Dad joined the team']) await leaves(laptop).getByText(what).first().waitFor();
 	await dishes(laptop).getByText('Checked by Dad').waitFor();
 	await laptop.getByText('Great report card').waitFor();
+	const entry = (title: string, says: string) => laptop.getByRole('listitem').filter({ has: laptop.getByText(title, { exact: true }) }).filter({ hasText: says });
+	await entry('Kim', 'Dad added them to the group').waitFor();
+	await entry('Rake the leaves', 'Dad added it').getByText('11 stars').first().waitFor();
 	await shot(laptop, 'history');
+	await entry('Dad', 'Set their own PIN').first().waitFor();
+	await entry('Shared device', 'Dad made an invite').waitFor();
+	assert.equal(await entry('Sam', 'Dad made an invite').count(), 1, 'an open invite stays the same one');
+	await entry('Dad', 'Joined by setting up the group').waitFor();
 
 	await press(laptop, 'Group');
 	await shot(laptop, 'manage');

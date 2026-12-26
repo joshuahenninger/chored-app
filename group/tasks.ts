@@ -178,7 +178,9 @@ export class Tasks {
 			...[title, icon, note, reward, golden ? 1 : 0, checked ? 1 : 0, due, minutes, reserved, teamwork && JSON.stringify(teamwork), id],
 		);
 		this.remember(details, Date.now());
-		this.note(before.state === 'suggested' ? 'task added' : 'task edited', this.find(id, 'open'), { by, person: before.person });
+		const after = this.find(id, 'open');
+		if (before.state === 'suggested') this.note('task added', after, { by, person: before.person });
+		else this.note('task edited', after, { by }, { before: { title: before.title, reward: before.reward, golden: before.golden === 1 } });
 	}
 
 	remove(id: string, by: string): void {

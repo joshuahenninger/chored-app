@@ -22,6 +22,7 @@ const DISHES = { title: 'Dishes', icon: '🍽️', note: null, reward: 5, checke
 const call = (secret: string, route: string, input?: object) => family.call(secret, route, input);
 const now = () => family.lead('GET /group');
 const history = async (secret = family.dad, query = ''): Promise<HistoryEntry[]> => (await call(secret, `GET /history${query}`)).body;
+const aboutDishes = async () => (await history()).filter(({ title }) => title === 'Dishes');
 
 /** Moves to one second past midnight, a number of days from today. */
 const toDay = (days: number) => family.cloudflare.skipAhead(Math.floor(Date.now() / DAY) * DAY + days * DAY + 1000 - Date.now());
@@ -34,7 +35,7 @@ test('a repeating task shows up today, and replaces an unclaimed one the next da
 	const tomorrow = await now();
 	expect(tomorrow.tasks).toHaveLength(1);
 	expect(tomorrow.tasks[0]?.id).not.toBe(today.tasks[0]?.id);
-	expect(await history()).toMatchObject([{ title: 'Dishes', is: 'missed', icon: '🍽️', person: null, amount: 0 }]);
+	expect(await aboutDishes()).toMatchObject([{ is: 'missed', icon: '🍽️', person: null, amount: 0 }, { is: 'repeatAdded', by: 'Dad' }]);
 	expect(tomorrow.coins).toBe(0);
 });
 
@@ -43,7 +44,7 @@ test('a task that someone claimed stays with them when the next one shows up', a
 	await call(phone, 'POST /tasks/claim', { task: tasks[0]?.id });
 	await toDay(1);
 	expect((await now()).tasks.map(({ state }) => state.is).sort()).toEqual(['claimed', 'open']);
-	expect((await history()).map(({ is }) => is)).toEqual(['claimed']);
+	expect((await aboutDishes()).map(({ is }) => is)).toEqual(['claimed', 'repeatAdded']);
 });
 
 test('a template can let missed tasks add up', async () => {
@@ -52,14 +53,14 @@ test('a template can let missed tasks add up', async () => {
 	await now();
 	await toDay(3);
 	expect((await now()).tasks).toHaveLength(4);
-	expect(await history()).toEqual([]);
+	expect((await aboutDishes()).map(({ is }) => is)).toEqual(['repeatAdded']);
 });
 
 test('after a long silence only the latest one shows up', async () => {
 	await family.lead('POST /templates', DISHES);
 	await toDay(10);
 	expect((await now()).tasks).toHaveLength(1);
-	expect(await history()).toHaveLength(1);
+	expect((await aboutDishes()).map(({ is }) => is)).toEqual(['missed', 'repeatAdded']);
 });
 
 test('a task shows up by itself while a phone is watching', async () => {
@@ -110,13 +111,13 @@ test('history keeps who did what, when, and for how much, as it was then', async
 	await family.lead('POST /tasks/approve', { task });
 	await family.lead('POST /people/edit', { person: sam.id, name: 'Samuel', face: '1🐸', role: 'member' });
 
-	const [entry, claimed] = await history();
+	const [, entry, claimed] = await history();
 	expect(entry).toMatchObject({ title: 'Dishes', person: 'Sam', amount: 8, by: 'Dad', is: 'paid' });
 	expect(Math.abs(Date.parse(entry?.at ?? '') - doneAt)).toBeLessThan(10_000);
 	expect(claimed).toMatchObject({ title: 'Dishes', person: 'Sam', amount: 0, by: null, is: 'claimed' });
 
 	await family.lead('POST /people/remove', { person: sam.id });
-	expect(await history()).toEqual([entry, claimed]);
+	expect(await history()).toEqual(expect.arrayContaining([entry, claimed]));
 });
 
 test('only leaders see the history, and it comes a page at a time', async () => {
@@ -129,8 +130,9 @@ test('only leaders see the history, and it comes a page at a time', async () => 
 	const newest = await history();
 	expect(newest).toHaveLength(50);
 	expect(newest[0]).toMatchObject({ title: 'Task 25', by: null });
-	expect((await history(family.dad, `?before=${newest.at(-1)?.id}`)).map(({ is, title }) => [is, title])).toEqual([
-		['paid', 'Task 0'],
-		['claimed', 'Task 0'],
-	]);
+	const older = await history(family.dad, `?before=${newest.at(-1)?.id}`);
+	const all = [...newest, ...older];
+	expect(all.map(({ id }) => id)).toEqual([...new Set(all.map(({ id }) => id))].sort((one, other) => other - one));
+	expect(all.filter(({ is }) => is === 'paid').map(({ title }) => title)).toEqual(Array.from({ length: 26 }, (_, i) => `Task ${25 - i}`));
+	expect(older.at(-1)).toMatchObject({ is: 'personAdded', person: 'Dad' });
 });

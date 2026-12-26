@@ -161,7 +161,9 @@ describe('in a group', () => {
 		await call(alexsPhone, 'POST /tasks/give-back', { task });
 		await family.lead('POST /tasks/assign', { task, person: kim.id });
 		await family.lead('POST /tasks/assign', { task, person: null });
-		expect((await history()).map(({ is, person, by, helpers }) => [is, person, by, helpers]).reverse()).toEqual([
+		const aboutTask = (await history()).filter(({ title }) => title === 'Garage');
+		expect(aboutTask.map(({ is, person, by, helpers }) => [is, person, by, helpers]).reverse()).toEqual([
+			['added', null, 'Dad', []],
 			['claimed', 'Sam', null, []],
 			['joined', 'Alex', 'Sam', ['Sam']],
 			['left', 'Alex', 'Sam', ['Sam']],

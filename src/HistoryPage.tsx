@@ -12,7 +12,23 @@ const PAGE = 50;
 /** The entries that show how many coins someone got or spent. */
 const WITH_COINS: HistoryEntry['is'][] = ['paid', 'bought', 'refunded', 'adjusted'];
 
-/** What everyone did with tasks, tickets and coins. Only leaders have it. */
+/** The pictures of entries that don't have their own. */
+const ICONS: Partial<Record<HistoryEntry['is'], string>> = {
+	personAdded: '🙋',
+	personEdited: '✏️',
+	madeLeader: '👑',
+	madeMember: '👤',
+	personRemoved: '👋',
+	pinSet: '🔒',
+	pinRemoved: '🔒',
+	invited: '💌',
+	connected: '📱',
+	disconnected: '📱',
+	settings: '⚙️',
+	extras: '✨',
+};
+
+/** What happened in the group, and who did it. Only leaders have it. */
 export function HistoryPage({ group, version }: { group: SavedGroup; version: number }) {
 	const [entries, setEntries] = useState<HistoryEntry[]>();
 	const [hasMore, setHasMore] = useState(false);
@@ -55,15 +71,8 @@ export function HistoryPage({ group, version }: { group: SavedGroup; version: nu
 				<div key={day}>
 					<h3>{day}</h3>
 					<ul className="list">
-						{entries.map(({ id, at, is, title, icon, person, helpers, by, amount }) => (
-							<li key={id}>
-								<Icon icon={icon} />
-								<div>
-									<strong>{title ?? text.history.adjusted}</strong>
-									<small>{is === 'missed' ? text.history.missed(person) : text.history.entry(is, person ?? '', helpers ?? [], by, new Date(at))}</small>
-								</div>
-								{WITH_COINS.includes(is) && <Coins amount={amount} />}
-							</li>
+						{entries.map((entry) => (
+							<Entry key={entry.id} entry={entry} />
 						))}
 					</ul>
 				</div>
@@ -74,5 +83,32 @@ export function HistoryPage({ group, version }: { group: SavedGroup; version: nu
 				</button>
 			)}
 		</section>
+	);
+}
+
+function Entry({ entry }: { entry: HistoryEntry }) {
+	const { at, is, icon, person, helpers = [], by, amount, was, worth } = entry;
+	return (
+		<li>
+			<Icon icon={icon ?? ICONS[is] ?? null} />
+			<div>
+				<strong>{text.history.about(entry)}</strong>
+				<small>{is === 'missed' ? text.history.missed(person) : text.history.entry(is, person ?? '', helpers, by, new Date(at))}</small>
+				{was && <small>{text.history.was(was)}</small>}
+				{worth && (
+					<small>
+						{worth.before !== null && (
+							<>
+								<Coins amount={worth.before} />
+								<span aria-hidden="true">{' → '}</span>
+								<span className="spoken">{text.history.now}</span>
+							</>
+						)}
+						<Coins amount={worth.now} />
+					</small>
+				)}
+			</div>
+			{WITH_COINS.includes(is) && <Coins amount={amount} />}
+		</li>
 	);
 }

@@ -90,17 +90,17 @@ export class Store {
 	}
 
 	edit(id: string, details: ItemDetails, by: string): void {
-		this.item(id);
+		const before = this.item(id);
 		const { title, note, icon, price, stock, weekly } = details;
 		this.sql.exec('UPDATE items SET title = ?, note = ?, icon = ?, price = ?, stock = ?, weekly = ? WHERE id = ?', title, note, icon, price, stock, weekly, id);
-		this.history.add({ what: 'item edited', by, about: id, details });
+		this.history.add({ what: 'item edited', by, about: id, details: { ...details, before: { title: before.title, price: before.price } } });
 	}
 
 	/** Takes an item out of the store. Tickets that people already bought still work. */
 	remove(id: string, by: string): void {
-		const { title, price } = this.item(id);
+		const { title, icon, price } = this.item(id);
 		this.sql.exec('DELETE FROM items WHERE id = ?', id);
-		this.history.add({ what: 'item deleted', by, about: id, details: { title, price } });
+		this.history.add({ what: 'item deleted', by, about: id, details: { title, icon, price } });
 	}
 
 	/** Buys an item at the price the person saw. */

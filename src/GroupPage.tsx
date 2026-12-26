@@ -149,7 +149,10 @@ function Faces({ people, change }: { people: Person[]; change: Change }) {
 
 function Home({ view, version, canUpdate, group, change }: { view: PersonView; version: number; canUpdate: boolean; group: SavedGroup; change: Change }) {
 	const { you, isShared, push, tasks, coins, fun, lead } = view;
-	const [tab, setTab] = useState<'board' | 'store' | 'history' | 'group'>('board');
+	const tabs = lead ? (['board', 'store', 'history', 'group'] as const) : (['board', 'store'] as const);
+	const [chosen, setTab] = useState<(typeof tabs)[number]>('board');
+	// Someone who is no longer a leader loses the tab they may be on.
+	const tab = tabs.find((name) => name === chosen) ?? 'board';
 	/** Goes up each time someone selects a tab, so that the Group tab goes back to its list. */
 	const [visit, setVisit] = useState(0);
 	const [isShowingYou, setIsShowingYou] = useState(false);
@@ -219,7 +222,7 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 				{tab === 'store' && <StorePage view={view} change={change} />}
 				{tab === 'history' && <HistoryPage key={you.id} group={group} version={version} />}
 				{tab === 'group' && lead && <ManagePage key={visit} view={view} lead={lead} group={group} change={change} />}
-				{(tab === 'board' || (tab === 'group' && !lead)) && (
+				{tab === 'board' && (
 					<>
 						{fun.goal && <GoalCard goal={fun.goal} />}
 						<Board view={view} change={change} />
@@ -229,23 +232,20 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 			</main>
 
 			<nav>
-				{(['board', 'store', 'history', 'group'] as const).map(
-					(name) =>
-						(name !== 'group' || lead) && (
-							<button
-								key={name}
-								aria-current={tab === name}
-								onClick={() => {
-									setTab(name);
-									setVisit(visit + 1);
-									scrollTo(0, 0);
-								}}
-							>
-								<Symbol is={name} />
-								{text.home[name]}
-							</button>
-						),
-				)}
+				{tabs.map((name) => (
+					<button
+						key={name}
+						aria-current={tab === name}
+						onClick={() => {
+							setTab(name);
+							setVisit(visit + 1);
+							scrollTo(0, 0);
+						}}
+					>
+						<Symbol is={name} />
+						{text.home[name]}
+					</button>
+				))}
 			</nav>
 
 			{isShowingYou && <You view={view} group={group} change={change} onClose={() => setIsShowingYou(false)} />}

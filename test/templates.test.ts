@@ -35,7 +35,6 @@ test('a repeating task shows up today, and replaces an unclaimed one the next da
 	expect(tomorrow.tasks).toHaveLength(1);
 	expect(tomorrow.tasks[0]?.id).not.toBe(today.tasks[0]?.id);
 	expect(await history()).toMatchObject([{ title: 'Dishes', is: 'missed', icon: '🍽️', person: null, amount: 0 }]);
-	expect(await history(phone)).toEqual([]);
 	expect(tomorrow.coins).toBe(0);
 });
 
@@ -114,22 +113,20 @@ test('history keeps who did what, when, and for how much, as it was then', async
 	const [entry] = await history();
 	expect(entry).toMatchObject({ title: 'Dishes', person: 'Sam', amount: 8, by: 'Dad', is: 'paid' });
 	expect(Math.abs(Date.parse(entry?.at ?? '') - doneAt)).toBeLessThan(10_000);
-	expect(await history(phone)).toEqual([entry]);
 
 	await family.lead('POST /people/remove', { person: sam.id });
 	expect(await history()).toEqual([entry]);
 });
 
-test('a member sees only their own history, and it comes a page at a time', async () => {
-	const alex = await family.connect((await family.add('Alex')).id);
+test('only leaders see the history, and it comes a page at a time', async () => {
 	for (let i = 0; i < 52; i++) {
 		const { tasks } = await family.lead('POST /tasks', { ...DISHES, title: `Task ${i}`, due: null });
 		await call(phone, 'POST /tasks/claim', { task: tasks[0]?.id });
 		await call(phone, 'POST /tasks/done', { task: tasks[0]?.id });
 	}
-	expect(await history(alex)).toEqual([]);
-	const newest = await history(phone);
+	expect((await call(phone, 'GET /history')).status).toBe(403);
+	const newest = await history();
 	expect(newest).toHaveLength(50);
 	expect(newest[0]).toMatchObject({ title: 'Task 51', by: null });
-	expect((await history(phone, `?before=${newest.at(-1)?.id}`)).map(({ title }) => title)).toEqual(['Task 1', 'Task 0']);
+	expect((await history(family.dad, `?before=${newest.at(-1)?.id}`)).map(({ title }) => title)).toEqual(['Task 1', 'Task 0']);
 });

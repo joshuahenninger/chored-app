@@ -66,13 +66,13 @@ const TABLES = `
 		about TEXT, amount INTEGER, details TEXT NOT NULL
 	);
 	CREATE INDEX IF NOT EXISTS history_by_what ON history (what, id);
-	CREATE INDEX IF NOT EXISTS history_by_person ON history (person, id);
+	DROP INDEX IF EXISTS history_by_person;
 	CREATE INDEX IF NOT EXISTS history_by_about ON history (about);
 `;
 
 const PAGE = 50;
 
-/** What people see in their history. A missed task shows only to leaders. */
+/** What leaders see in the history. */
 const SHOWN: Partial<Record<Happening, HistoryEntry['is']>> = {
 	'task paid': 'paid',
 	'task missed': 'missed',
@@ -108,14 +108,12 @@ export class History {
 		this.onAdd(happened);
 	}
 
-	/** What people see, newest first. A person sees their own. With no person, it is everyone's. */
-	shown(person: string | null, before: number): HistoryEntry[] {
-		const whose = person ? "person = ? AND what != 'task missed' AND" : '';
+	/** What leaders see, newest first. */
+	shown(before: number): HistoryEntry[] {
 		return this.sql
 			.exec<HistoryRow>(
-				`SELECT * FROM history WHERE ${whose} id < ? AND what IN (${SHOWN_NAMES})
-				ORDER BY id DESC LIMIT ${PAGE}`,
-				...(person ? [person, before] : [before]),
+				`SELECT * FROM history WHERE id < ? AND what IN (${SHOWN_NAMES}) ORDER BY id DESC LIMIT ${PAGE}`,
+				before,
 			)
 			.toArray()
 			.map(({ id, at, what, by_id, by_name, person, person_name, amount, details }) => {

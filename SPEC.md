@@ -75,7 +75,7 @@ The group records everything that happens, with who did it and when. That covers
 
 An entry keeps the names, the reward, and the task's other details as they were at that moment. Renaming a task or removing a person later never changes it. Entries are never changed or deleted.
 
-**History** shows finished tasks, purchases, used tickets, refunds, and coins that a leader gave or took, with who, when, how many coins, and which leader was involved. Leaders see everyone's, and what was missed. Members see their own.
+Only leaders see **History**. It shows finished and missed tasks, purchases, used tickets, refunds, and coins that a leader gave or took. It has everyone's, with who, when, how many coins, and which leader was involved.
 
 ## Store
 
@@ -94,7 +94,7 @@ Leaders add the items and set the prices. An item can have a limited stock, a li
 
 ## Group tab
 
-Leaders get a fourth tab. It is a short list of the people, and then of what they can set up: repeating tasks, the group goal, devices, extras, and settings. Each line says how things are now, and opens a screen of its own. A person's screen has everything a leader can do for them: invite a device, give or take coins, set a PIN, edit them, or remove them.
+Everyone has the **Board** and **Store** tabs. Leaders also have **History** and **Group**. The **Group** tab is a short list of the people, and then of what they can set up: repeating tasks, the group goal, devices, extras, and settings. Each line says how things are now, and opens a screen of its own. A person's screen has everything a leader can do for them: invite a device, give or take coins, set a PIN, edit them, or remove them.
 
 ## Pictures
 

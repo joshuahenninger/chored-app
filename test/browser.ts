@@ -414,11 +414,11 @@ try {
 	assert.equal(await phone.getByRole('status').filter({ hasText: 'You' }).count(), 0, 'coins that were already celebrated stay quiet');
 	await press(laptop, 'Group');
 
-	await press(phone, 'History');
-	await dishes(phone).getByText('Checked by Dad').waitFor();
-	await phone.getByText('Great report card').waitFor();
-	await shot(phone, 'history');
-	await press(phone, 'Board');
+	assert.equal(await phone.getByRole('button', { name: 'History' }).count(), 0, 'only leaders have the history');
+	await press(laptop, 'History');
+	await dishes(laptop).getByText('Checked by Dad').waitFor();
+	await laptop.getByText('Great report card').waitFor();
+	await shot(laptop, 'history');
 
 	await press(laptop, 'Group');
 	await shot(laptop, 'manage');

@@ -9,7 +9,7 @@ import { en as text } from './text/en.ts';
 /** How many entries the group sends at a time. */
 const PAGE = 50;
 
-/** What was finished, bought and given. Leaders see everyone's, and members see their own. */
+/** What was finished, bought and given. Only leaders have it. */
 export function HistoryPage({ group, version }: { group: SavedGroup; version: number }) {
 	const [entries, setEntries] = useState<HistoryEntry[]>();
 	const [hasMore, setHasMore] = useState(false);

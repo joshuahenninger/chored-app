@@ -38,11 +38,16 @@ type TaskRow = {
 	until: number | null;
 	/** When to say that a claim is about to run out. Nothing, after that. */
 	warn: number | null;
+	/** When to say that a claimed task is almost due. Nothing, after that. */
+	remind: number | null;
 	/** What a leader said when they sent it back. */
 	sent_back: string | null;
 	done_at: number | null;
 	added: number;
 };
+
+/** Something that whoever is on a task has little time left for, and when that time is up. */
+type AlmostUp = { people: string[]; title: string; at: number };
 
 const TABLES = `
 	CREATE TABLE IF NOT EXISTS tasks (
@@ -56,8 +61,8 @@ const TABLES = `
 `;
 
 const MINUTE = 60_000;
-/** The longest that a claim has left when its owner hears about it, in minutes. A shorter claim has a quarter of its time left. */
-const LONGEST_WARNING = 60;
+/** The most time someone has left when they hear that it is almost up. When they had less than four hours, it is a quarter of that. */
+const LONGEST_WARNING = 60 * MINUTE;
 
 /**
  * The board. Every change checks and saves without waiting, so two people can't both win.
@@ -77,7 +82,7 @@ export class Tasks {
 		this.coins = coins;
 		this.fun = fun;
 		sql.exec(TABLES);
-		addColumns(sql, 'tasks', { template: 'TEXT', claimed_at: 'INTEGER', icon: 'TEXT', golden: 'INTEGER NOT NULL DEFAULT 0', warn: 'INTEGER', teamwork: 'TEXT', helpers: 'TEXT', shares: 'TEXT' });
+		addColumns(sql, 'tasks', { template: 'TEXT', claimed_at: 'INTEGER', icon: 'TEXT', golden: 'INTEGER NOT NULL DEFAULT 0', warn: 'INTEGER', remind: 'INTEGER', teamwork: 'TEXT', helpers: 'TEXT', shares: 'TEXT' });
 		records.once('hasRemembered', () => {
 			const latest = sql.exec<TaskRow>("SELECT *, MAX(added) FROM tasks WHERE state != 'suggested' GROUP BY title COLLATE NOCASE").toArray();
 			for (const task of latest) this.remember(showTask(task), task.added);
@@ -273,16 +278,28 @@ export class Tasks {
 	}
 
 	/** The claims that are about to run out. Each one comes up once. */
-	takeWarnings(): { people: string[]; title: string; until: number }[] {
-		return this.sql
-			.exec<TaskRow & { until: number }>("UPDATE tasks SET warn = NULL WHERE state = 'claimed' AND warn <= ? RETURNING *", Date.now())
-			.toArray()
-			.map((task) => ({ people: teamOf(task), title: task.title, until: task.until }));
+	takeWarnings(): AlmostUp[] {
+		return this.takeAlmostUp('warn', 'until');
 	}
 
-	/** When the next claim runs out, or is about to. */
-	nextExpiry(): number | null {
-		return this.sql.exec<{ next: number | null }>("SELECT MIN(COALESCE(warn, until)) AS next FROM tasks WHERE state = 'claimed'").one().next;
+	/** The claimed tasks that are almost due. Each one comes up once. */
+	takeReminders(): AlmostUp[] {
+		return this.takeAlmostUp('remind', 'due');
+	}
+
+	private takeAlmostUp(notice: 'warn' | 'remind', end: 'until' | 'due'): AlmostUp[] {
+		const now = Date.now();
+		return this.sql
+			.exec<TaskRow>(`UPDATE tasks SET ${notice} = NULL WHERE state = 'claimed' AND ${notice} <= ? RETURNING *`, now)
+			.toArray()
+			.map((task) => ({ people: teamOf(task), title: task.title, at: task[end] ?? now }))
+			.filter(({ at }) => at > now);
+	}
+
+	/** When the next claim runs out or is about to, and when the next claimed task is almost due. */
+	nextNotices(): (number | null)[] {
+		const { ending, almostDue } = this.sql.exec<{ ending: number | null; almostDue: number | null }>("SELECT MIN(COALESCE(warn, until)) AS ending, MIN(remind) AS almostDue FROM tasks WHERE state = 'claimed'").one();
+		return [ending, almostDue];
 	}
 
 	private find(id: string, ...states: TaskRow['state'][]): TaskRow {
@@ -316,10 +333,11 @@ export class Tasks {
 	private give(task: TaskRow, team: string[], sentBack: string | null, what: Happening, by: string): void {
 		const now = Date.now();
 		const until = task.minutes ? now + task.minutes * MINUTE : null;
-		const warn = until && task.minutes ? until - Math.min(LONGEST_WARNING, task.minutes / 4) * MINUTE : null;
+		// When the claim runs out before the task is due, the warning about that is enough.
+		const remind = until && task.due && until <= task.due ? null : noticeBefore(task.due, now);
 		// A task that was sent back keeps the time it was first claimed.
 		const claimedAt = sentBack === null ? now : task.claimed_at;
-		this.sql.exec("UPDATE tasks SET state = 'claimed', claimed_at = ?, until = ?, warn = ?, sent_back = ?, done_at = NULL, shares = NULL WHERE id = ?", ...[claimedAt, until, warn, sentBack, task.id]);
+		this.sql.exec("UPDATE tasks SET state = 'claimed', claimed_at = ?, until = ?, warn = ?, remind = ?, sent_back = ?, done_at = NULL, shares = NULL WHERE id = ?", ...[claimedAt, until, noticeBefore(until, now), remind, sentBack, task.id]);
 		const given = this.saveTeam(task, team);
 		for (const person of team) this.note(what, given, { by, person }, sentBack ? { said: sentBack } : {});
 	}
@@ -351,6 +369,8 @@ export class Tasks {
 
 const sum = (shares: Map<string, number>) => [...shares.values()].reduce((sum, amount) => sum + amount, 0);
 const time = (at: number | null) => (at === null ? null : new Date(at).toISOString());
+/** When to say that the time until `end` is almost up. Nothing, when it already is. */
+const noticeBefore = (end: number | null, now: number) => (end && end > now ? Math.round(end - Math.min(LONGEST_WARNING, (end - now) / 4)) : null);
 
 /** Whoever claimed a task or did it, and then their team in the order they were added. */
 function teamOf({ state, person, helpers }: TaskRow): string[] {

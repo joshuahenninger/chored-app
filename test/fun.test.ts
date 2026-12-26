@@ -50,21 +50,21 @@ test('a golden task pays double, and stays golden when someone gives it back', a
 });
 
 test('one unclaimed task a day turns golden, between nine and five', async () => {
-	await to(0);
+	// Today's turn may still be ahead. This gets past it while there is nothing to turn golden.
+	await to(0, 18);
 	for (let i = 0; i < 4; i++) await add();
 	const golden = async () => (await samNow()).tasks.filter(({ golden }: Task) => golden).length;
 	await to(1, 8.9);
-	const before = await golden();
-	expect(before).toBeLessThanOrEqual(1);
+	expect(await golden()).toBe(0);
 	await to(1, 17.1);
-	expect(await golden()).toBe(before + 1);
+	expect(await golden()).toBe(1);
 	await to(1, 23);
-	expect(await golden()).toBe(before + 1);
+	expect(await golden()).toBe(1);
 	await to(2, 17.1);
-	expect(await golden()).toBe(before + 2);
+	expect(await golden()).toBe(2);
 	await family.lead('POST /extras', EXTRAS);
 	await to(3, 17.1);
-	expect(await golden()).toBe(before + 2);
+	expect(await golden()).toBe(2);
 });
 
 test('a streak counts days, and today is not missed until it is over', async () => {

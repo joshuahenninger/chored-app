@@ -3,6 +3,7 @@
 import type { HistoryEntry, Schedule } from '../../shared/api.ts';
 import { countCoins, countTime } from '../../shared/words.ts';
 
+const list = (names: string[]) => new Intl.ListFormat('en').format(names);
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const clock = (time: string) => new Date(`2000-01-01T${time}`).toLocaleTimeString('en', { timeStyle: 'short' });
 const dayAndTime = (date: Date) => date.toLocaleString('en', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -26,7 +27,7 @@ export const en = {
 				? `Day ${schedule.day} of each month`
 				: schedule.days.length === 7
 					? 'Every day'
-					: new Intl.ListFormat('en').format(schedule.days.map((day) => WEEKDAYS[day] ?? ''));
+					: list(schedule.days.map((day) => WEEKDAYS[day] ?? ''));
 		const weeks = schedule.is === 'week' && schedule.every > 1 ? `, every ${schedule.every} weeks` : '';
 		return `${days}${weeks}, ${clock(schedule.at)}${schedule.due ? `, due by ${clock(schedule.due)}` : ''}`;
 	},
@@ -437,6 +438,10 @@ export const en = {
 		edit: 'Edit',
 		done: 'Done',
 		giveBack: 'Give back',
+		addPeople: 'Add people',
+		changeTeam: 'Team',
+		leave: 'Leave',
+		checkAmounts: 'Check it',
 		approve: 'Approve',
 		sendBack: 'Send back',
 		addIt: 'Add it',
@@ -444,8 +449,10 @@ export const en = {
 		change: 'Change',
 
 		waiting: 'Waiting for a leader',
-		doneBy: (name: string) => `Done by ${name}`,
-		doing: (name: string) => `${name} is on it`,
+		doneBy: (names: string[]) => `Done by ${list(names)}`,
+		doing: (names: string[]) => `${list(names)} ${names.length === 1 ? 'is' : 'are'} on it`,
+		together: (names: string[]) => `With ${list(names)}.`,
+		helping: (name: string, others: string[]) => `Helping ${name}${others.length > 0 ? `, with ${list(others)}` : ''}.`,
 		suggestedBy: (name: string) => `${name}'s idea`,
 		reservedFor: (name: string) => `For ${name}`,
 		wasSentBack: (note: string) => (note ? `Not finished yet: ${note}` : 'Not finished yet.'),
@@ -476,6 +483,46 @@ export const en = {
 		golden: 'Make it golden, so it pays double',
 		suggest: 'Suggest a task',
 		suggestWhat: 'A leader decides the reward and adds it.',
+	},
+
+	team: {
+		title: 'Teamwork',
+		ways: {
+			alone: 'One person does it',
+			split: 'A team splits the reward',
+			each: 'Everyone on a team gets the whole reward',
+			chosen: 'Whoever claims it decides who gets what',
+		},
+		card: { split: 'Teamwork: split the reward', each: 'Teamwork: everyone gets it all' },
+		claimToDivide: 'Teamwork: claim it, and you divide the reward',
+		youDivide: 'Teamwork: you divide the reward',
+		divides: (name: string) => `Teamwork: ${name} divides the reward`,
+		means: {
+			split: 'Whoever claims it picks who is on the team.',
+			each: 'Whoever claims it picks who is on the team, and each of them gets all of it.',
+			chosen: 'Whoever claims it picks who is on the team, and says who gets what when it is done. A leader who checks it can change that.',
+		},
+		uneven: "If it doesn't split evenly",
+		rests: {
+			up: 'Round up, so everyone gets the same',
+			claimant: 'The rest goes to whoever claimed it',
+			people: 'The rest goes to people you pick',
+			everyone: 'Everyone gets all of the rest',
+			nobody: 'Nobody gets the rest',
+		},
+		restMeans: {
+			up: 'For example, 3 people who split 11 get 4 each.',
+			claimant: 'For example, 3 people who split 11 get 5, 3, and 3.',
+			people: "It passes over anyone who didn't help. If none of them did, it goes to whoever claimed it.",
+			everyone: 'For example, 3 people who split 11 get 5 each.',
+			nobody: 'For example, 3 people who split 11 get 3 each.',
+		},
+		whoGetsRest: 'Who gets the rest',
+		who: 'Who is doing it? Everyone you pick is on the team.',
+		whoHelps: 'Who is doing it with you?',
+		divide: 'Who gets how much of the',
+		chose: 'The team chose these amounts. You can change them.',
+		left: (left: number) => (left === 0 ? 'That is all of it.' : left > 0 ? `${left.toLocaleString('en')} left. Nobody gets what is left.` : `That is ${(-left).toLocaleString('en')} too many.`),
 	},
 
 	pin: {

@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import type { Person, PersonView, Task } from '../shared/api.ts';
+import { doersOf, sharesOf, worthOf } from '../shared/team.ts';
 import { Buddy } from './Buddy.tsx';
 import { Coins } from './Coins.tsx';
 import { Face, Icon } from './Face.tsx';
@@ -8,12 +9,13 @@ import type { Change } from './GroupPage.tsx';
 import type { Trouble } from './group.ts';
 import { Symbol } from './Symbol.tsx';
 import { NoteForm, SuggestForm, TaskForm } from './TaskForm.tsx';
+import { DivideForm, TeamForm } from './Teamwork.tsx';
 import { en as text } from './text/en.ts';
 
 /** How many repeating tasks the board lists before they show up. */
 const SOON = 5;
 
-type Open = { is: 'add' } | { is: 'edit'; task: Task } | { is: 'sendBack'; task: Task } | { is: 'assign'; task: Task };
+type Open = { is: 'add' } | { is: 'edit' | 'sendBack' | 'assign' | 'team' | 'divide'; task: Task };
 
 export function Board({ view, change }: { view: PersonView; change: Change }) {
 	const { you, people, tasks, tickets, lead } = view;
@@ -28,6 +30,9 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 		setIsBusy(false);
 	}
 
+	/** A task as it is by now, for a sheet that was opened a while ago. */
+	const now = (task: Task) => tasks.find(({ id }) => id === task.id) ?? task;
+
 	/** Closes the open sheet when the change worked. */
 	async function save(route: string, input: object) {
 		const problem = await change(route, input);
@@ -39,13 +44,35 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 	}
 
 	const nameOf = (id: string) => people.find((person) => person.id === id)?.name ?? '';
+	const doerNames = ({ state }: Task) => doersOf(state).map(nameOf);
+	const isYours = ({ state }: Task) => doersOf(state).includes(you.id);
+	const isClaimant = ({ state }: Task) => doersOf(state)[0] === you.id;
+	/** Whether whoever claimed it says who gets what. */
+	const isDivided = ({ teamwork, state }: Task) => teamwork?.is === 'chosen' && doersOf(state).length > 1;
 	const button = (label: string, onClick: () => void, className = 'small') => (
 		<button className={className} disabled={isBusy} onClick={onClick}>
 			{label}
 		</button>
 	);
+	/** Says how a team is paid for a task. */
+	function howItPays({ teamwork, state, reserved }: Task): string | undefined {
+		if (teamwork?.is !== 'chosen') return teamwork ? text.team.card[teamwork.is] : undefined;
+		const divider = doersOf(state)[0];
+		if (divider === you.id) return text.team.youDivide;
+		if (divider || (reserved && reserved !== you.id)) return text.team.divides(nameOf(divider ?? reserved ?? ''));
+		return text.team.claimToDivide;
+	}
+	/** Lets a leader change who has a task. */
+	const changeWho = (task: Task) => lead && button(text.board.change, () => setOpen({ is: task.teamwork ? 'team' : 'assign', task }));
 	const card = (task: Task, actions: ReactNode, status?: string) => (
-		<TaskCard key={task.id} task={task} status={status} reservedFor={task.reserved && task.reserved !== you.id ? nameOf(task.reserved) : undefined}>
+		<TaskCard
+			key={task.id}
+			task={task}
+			pays={sharesOf(task)?.get(you.id) ?? worthOf(task)}
+			status={status}
+			teamwork={howItPays(task)}
+			reservedFor={task.reserved && task.reserved !== you.id ? nameOf(task.reserved) : undefined}
+		>
 			{actions}
 		</TaskCard>
 	);
@@ -53,10 +80,23 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 	const needsYou = tasks.filter(({ state }) => lead && (state.is === 'done' || state.is === 'suggested'));
 	const asked = tickets.filter(({ isAsked }) => lead && isAsked);
 	const suggested = tasks.filter(({ state }) => !lead && state.is === 'suggested');
-	const mine = tasks.filter(({ state }) => (state.is === 'claimed' || (state.is === 'done' && !lead)) && state.by === you.id);
+	const inHand = tasks.filter(({ state }) => state.is === 'claimed' || (state.is === 'done' && !lead));
+	const mine = inHand.filter(isYours);
 	const open_ = tasks.filter(({ state }) => state.is === 'open');
 	const isQuiet = open_.length + mine.length + needsYou.length + asked.length === 0;
-	const beingDone = tasks.filter(({ state }) => (state.is === 'claimed' || (state.is === 'done' && !lead)) && state.by !== you.id);
+	const beingDone = inHand.filter((task) => !isYours(task));
+
+	/** Says who else is on a task, what a leader said about it, and when it runs out. */
+	function howMineGoes(task: Task): string {
+		const { state } = task;
+		const [claimant = '', ...helpers] = doerNames(task);
+		return [
+			isClaimant(task) ? (helpers.length > 0 ? text.board.together(helpers) : '') : text.board.helping(claimant, doersOf(state).slice(1).filter((id) => id !== you.id).map(nameOf)),
+			state.is === 'done' ? text.board.waiting : '',
+			state.is === 'claimed' && state.sentBack !== null ? text.board.wasSentBack(state.sentBack) : '',
+			state.is === 'claimed' && state.until ? text.board.runsOut(new Date(state.until)) : '',
+		].join(' ');
+	}
 
 	return (
 		<>
@@ -76,10 +116,13 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 						: card(
 								task,
 								<>
-									{button(text.board.approve, () => void act('POST /tasks/approve', { task: task.id }), 'small go')}
+									{isDivided(task)
+										? button(text.board.checkAmounts, () => setOpen({ is: 'divide', task }), 'small go')
+										: button(text.board.approve, () => void act('POST /tasks/approve', { task: task.id }), 'small go')}
 									{button(text.board.sendBack, () => setOpen({ is: 'sendBack', task }))}
+									{task.teamwork && changeWho(task)}
 								</>,
-								task.state.is === 'done' ? text.board.doneBy(nameOf(task.state.by)) : undefined,
+								text.board.doneBy(doerNames(task)),
 							),
 				)}
 				{asked.map(({ id, person, title, icon, note }) => (
@@ -101,19 +144,19 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 
 			<Section title={text.board.mine} count={mine.length}>
 				{mine.map((task) =>
-					task.state.is === 'claimed'
-						? card(
-								task,
-								<>
-									{button(text.board.done, () => void act('POST /tasks/done', { task: task.id }), 'small go')}
-									{button(text.board.giveBack, () => void act('POST /tasks/give-back', { task: task.id }))}
-								</>,
-								[
-									task.state.sentBack === null ? '' : text.board.wasSentBack(task.state.sentBack),
-									task.state.until ? text.board.runsOut(new Date(task.state.until)) : '',
-								].join(' '),
-							)
-						: card(task, null, text.board.waiting),
+					card(
+						task,
+						task.state.is === 'claimed' && (
+							<>
+								{isClaimant(task) && button(text.board.done, () => (isDivided(task) ? setOpen({ is: 'divide', task }) : void act('POST /tasks/done', { task: task.id })), 'small go')}
+								{isClaimant(task)
+									? task.teamwork && people.length > 1 && button(doersOf(task.state).length > 1 ? text.board.changeTeam : text.board.addPeople, () => setOpen({ is: 'team', task }))
+									: changeWho(task)}
+								{button(isClaimant(task) ? text.board.giveBack : text.board.leave, () => void act('POST /tasks/give-back', { task: task.id }))}
+							</>
+						),
+						howMineGoes(task),
+					),
 				)}
 			</Section>
 
@@ -154,13 +197,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 			</Section>
 
 			<Section title={text.board.beingDone} count={beingDone.length}>
-				{beingDone.map((task) =>
-					card(
-						task,
-						lead && button(text.board.change, () => setOpen({ is: 'assign', task })),
-						'by' in task.state ? (task.state.is === 'done' ? text.board.doneBy(nameOf(task.state.by)) : text.board.doing(nameOf(task.state.by))) : undefined,
-					),
-				)}
+				{beingDone.map((task) => card(task, changeWho(task), (task.state.is === 'done' ? text.board.doneBy : text.board.doing)(doerNames(task))))}
 			</Section>
 
 			{lead && (
@@ -207,6 +244,33 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 					<NoteForm label={text.board.whatIsLeft} submit={text.board.sendBack} onSubmit={(note) => save('POST /tasks/send-back', { task: open.task.id, note })} />
 				</Sheet>
 			)}
+			{open?.is === 'team' && (
+				<Sheet title={open.task.title} onClose={close}>
+					<TeamForm
+						task={now(open.task)}
+						people={people}
+						you={open.task.state.is === 'claimed' && isClaimant(open.task) ? you.id : undefined}
+						onSave={(team) => save('POST /tasks/team', { task: open.task.id, people: team })}
+					/>
+					{open.task.state.is === 'claimed' && !isClaimant(open.task) && (
+						<button className="plain" onClick={() => void save('POST /tasks/assign', { task: open.task.id, person: null })}>
+							{text.board.backToBoard}
+						</button>
+					)}
+				</Sheet>
+			)}
+			{open?.is === 'divide' && (
+				<Sheet title={open.task.title} onClose={close}>
+					<DivideForm
+						key={doersOf(now(open.task).state).join()}
+						task={now(open.task)}
+						people={people}
+						note={open.task.state.is === 'done' && open.task.state.shares ? text.team.chose : undefined}
+						submit={open.task.state.is === 'done' ? text.board.approve : text.board.done}
+						onSubmit={(shares) => save(open.task.state.is === 'done' ? 'POST /tasks/approve' : 'POST /tasks/done', { task: open.task.id, shares })}
+					/>
+				</Sheet>
+			)}
 			{open?.is === 'assign' && (
 				<Sheet title={open.task.title} onClose={close}>
 					<Assign people={people} onPick={(person) => save('POST /tasks/assign', { task: open.task.id, person })} />
@@ -226,12 +290,23 @@ function Section({ title, count, children }: { title: string; count: number; chi
 	);
 }
 
-function TaskCard({ task, status, reservedFor, children }: { task: Task; status: string | undefined; reservedFor: string | undefined; children: ReactNode }) {
+interface TaskCardProps {
+	task: Task;
+	/** What it pays this person, or altogether when they aren't on it. */
+	pays: number;
+	status: string | undefined;
+	teamwork: string | undefined;
+	reservedFor: string | undefined;
+	children: ReactNode;
+}
+
+function TaskCard({ task, pays, status, teamwork, reservedFor, children }: TaskCardProps) {
 	const due = task.due ? new Date(task.due) : undefined;
 	const details = [
 		reservedFor && text.board.reservedFor(reservedFor),
 		due && (due < new Date() ? text.board.wasDue(due) : text.board.due(due)),
 		task.state.is === 'open' && task.minutes && text.board.limit(text.duration(task.minutes)),
+		teamwork,
 	].filter(Boolean);
 	return (
 		<li className={task.golden ? 'golden' : undefined}>
@@ -248,7 +323,7 @@ function TaskCard({ task, status, reservedFor, children }: { task: Task; status:
 				{details.length > 0 && <small>{details.join(' · ')}</small>}
 				{task.note && <small className="note">{task.note}</small>}
 			</div>
-			{task.state.is !== 'suggested' && <Coins amount={task.golden ? task.reward * 2 : task.reward} />}
+			{task.state.is !== 'suggested' && <Coins amount={pays} />}
 			<div className="actions">{children}</div>
 		</li>
 	);

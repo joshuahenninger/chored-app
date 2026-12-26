@@ -18,6 +18,7 @@ Each group owns its data. It lives in the group leader's own free Cloudflare acc
 | Leaders | A group can have more than one |
 | Who enforces the rules | The group's Worker. Only leaders can approve tasks, grant coins, or change the store |
 | Getting paid | Each task or template chooses whether a leader checks it first. Checking is the default |
+| Teamwork | Each task or template chooses whether a team can do it, and whether they split the reward, each get all of it, or let the person who claimed it divide it. That person also picks the team. One person is the default |
 | Missed tasks | A new scheduled task replaces the old one if nobody claimed it. A template can let them add up instead |
 | Store | Buying is instant and gives the member a reward ticket to use later. A leader hands over the reward or refunds it |
 | Fun | A celebration when coins land, a currency each group names, bonus tasks, a group goal, streaks, and a leaderboard |
@@ -29,7 +30,7 @@ Each group owns its data. It lives in the group leader's own free Cloudflare acc
 The board is the home screen. Everyone in the group sees the same one, and it updates live.
 
 - **Up for grabs** lists unclaimed tasks, with golden ones first. Each shows its name, its reward, and when it's due.
-- **Mine** lists what this person claimed.
+- **Mine** lists what this person claimed, and what they help someone else with.
 - **Being done** shows who is working on what.
 - The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their PIN, notifications, the sound, the home screen steps, and the privacy page.
 
@@ -41,7 +42,7 @@ A leader also sees **Needs you**, with tasks to check and tickets to hand over, 
 2. They set the reward. It starts at the last reward used for that name, or the group's usual one.
 3. They select **Add**. To make it a repeating task, they set **Repeat** first.
 
-**More options** has a note, a due time, a time limit, who it's for, and whether a leader checks it.
+**More options** has a note, a due time, a time limit, who it's for, whether a team can do it, and whether a leader checks it.
 
 The group remembers the options of every task it has had, so nobody has to save one to use it again. A template is a task that repeats. It is made with the same form, so there is no separate one to learn.
 
@@ -57,6 +58,41 @@ A leader can edit or delete a task until someone claims it.
 4. If nobody checks it, the coins arrive at once. A leader's own tasks also pay at once, because they could approve them anyway.
 
 The group's default is in settings. A task or template can change it under **More options**.
+
+## Teamwork
+
+A task is for one person unless a leader sets **Teamwork** under **More options**.
+
+1. Someone claims the task, as usual.
+2. They select **Add people** and pick who is doing it with them. They can change that until it is done. Nobody can add themselves.
+3. They select **Done**, and that finishes it for the whole team. Nobody else on the team can.
+4. Everyone on the team is paid at the same moment.
+
+A leader picks how a team is paid:
+
+- **A team splits the reward.** Everyone gets the same whole number of coins. When that leaves some over, the leader's choice decides who gets the rest.
+- **Everyone on a team gets the whole reward.** The more people are added, the more it pays, so a leader should check it.
+- **Whoever claims it decides who gets what.** They enter each person's coins when they select **Done**. The amounts start out even. They can add up to less than the reward, but never to more. A leader who checks the task sees the amounts and can change them.
+
+This is what 3 people get when they split 11 coins, which leaves 2 over:
+
+| The rest | They get |
+|---|---|
+| Rounds up, so everyone gets the same. This is the default | 4, 4, 4 |
+| Goes to the person who claimed it | 5, 3, 3 |
+| Goes to people the leader picked, such as the last two | 3, 4, 4 |
+| Goes to everyone, all of it | 5, 5, 5 |
+| Goes to nobody | 3, 3, 3 |
+
+- Picked people take turns, one coin at a time, in the order that they were added. Anyone who didn't help is passed over. If none of them helped, the rest goes to the person who claimed it.
+- A golden task doubles before it is split.
+- The group goal counts what everyone got, which can be more or less than the reward.
+- One person who does a team task alone gets the whole reward.
+- A team task that is for one person waits for that person to claim it. They can add anyone.
+- A helper can leave until the task is done. When the person who claimed it gives it back, it returns to the board for the whole team.
+- The person who claimed it can't hand it to someone else. A leader can.
+- A leader can change who is on a team until it is paid, also after it is done.
+- Sending a task back, or running out of time, is for the whole team.
 
 ## Scheduled tasks
 
@@ -116,7 +152,7 @@ Version 1 has all of these. A leader can turn each extra off.
 - **Currency.** Each group picks a name and an icon. A new group starts with Chored coins.
 - **Bonus tasks.** Once a day at most, a random unclaimed task turns golden and pays double, at a random time between 9:00 and 17:00. A leader can also make one golden. It stays golden until it is paid.
 - **Group goal.** A leader names a shared reward and an amount. Every coin anyone earns from a task counts toward it from the moment it is set, and nobody's own coins are spent. Coins that a leader gives don't count.
-- **Streaks.** A day counts when a person finishes at least one task. It counts for the day they selected **Done**, so a slow check never breaks a streak. One missed day is forgiven, and then the next seven days have to go by before another one is. A task that is sent back stops counting.
+- **Streaks.** A day counts when a person finishes at least one task. It counts for the day that **Done** was selected, for everyone on the team, so a slow check never breaks a streak. One missed day is forgiven, and then the next seven days have to go by before another one is. A task that is sent back stops counting.
 - **Leaderboard.** Coins earned from tasks this week, starting over on Sunday. It ranks earnings and not balances, so spending never lowers anyone's place. The top three stand on a podium. It starts off, because the youngest usually loses at home.
 
 ## Notifications
@@ -130,6 +166,7 @@ A phone can buzz while Chored is closed. Each device has its own switch behind t
 | Everyone | The group goal is reached, and the day's random task turned golden |
 
 - Nobody hears about what they did themselves, and nobody hears about every new task. A repeating task that is for one person stays quiet too, because it can show up at any hour.
+- Someone hears when they are added to a team. Everyone on it hears about their own coins, a task that was sent back, and a time limit.
 - The warning about a time limit comes when a quarter of the time is left, and at most an hour before the end.
 - A golden task that is for one person is news only for that person.
 - A shared device can't turn them on, because whoever walks past would read them.
@@ -144,7 +181,7 @@ A phone can buzz while Chored is closed. Each device has its own switch behind t
 - A shared device goes back to the faces after two minutes without a touch, or when the person selects **I'm done**.
 - People choose their own PIN on their own device. A leader can set or remove anyone's PIN from any device. Members can't choose one on a shared device, because anyone could tap a face that has no PIN and lock its owner out.
 - A leader can disconnect a device.
-- A leader can remove a person, but not themselves. That disconnects the person's devices, and any task they have goes back to the board unpaid. Their coin entries stay on record.
+- A leader can remove a person, but not themselves. That disconnects the person's devices, and any task they have goes back to the board unpaid. A task they had with others stays with the others. Their coin entries stay on record.
 - A leader can make another person a leader. A group always has at least one.
 
 ## Claims
@@ -188,9 +225,14 @@ The group's Worker keeps everything in one SQLite database, and it makes every c
 interface Person { id: string; name: string; face: string; /* a digit that picks the color, and then a picture */ role: 'leader' | 'member'; pin?: string } // the PIN is stored hashed
 interface Device { id: string; secret: string; person?: string; acting?: string; about: string; push?: string } // a shared device has no person, and remembers who tapped. The secret is stored hashed. `push` is where its notifications go
 
-interface Template { id: string; title: string; icon?: string; reward: number; checked: boolean; schedule: Schedule; missed: 'replace' | 'add' }
+interface Template { id: string; title: string; icon?: string; reward: number; checked: boolean; teamwork?: Teamwork; schedule: Schedule; missed: 'replace' | 'add' }
 
 interface Happening { id: number; at: number; what: string; by?: string; person?: string; about?: string; amount?: number; details: object } // also keeps the names of both people
+
+type Teamwork =
+	| { is: 'each' }
+	| { is: 'split'; rest: { is: 'up' } | { is: 'claimant' } | { is: 'people'; people: string[] } | { is: 'everyone' } | { is: 'nobody' } }
+	| { is: 'chosen' }; // the person who claimed it says how much each person gets
 
 interface Task {
 	id: string; // for a scheduled task, its template and due time, so it can't be added twice
@@ -200,6 +242,9 @@ interface Task {
 	golden: boolean;
 	checked: boolean;
 	due?: string;
+	teamwork?: Teamwork; // without it, only one person can do the task
+	helpers?: string[]; // whoever the person in `by` added, in order
+	shares?: Record<string, number>; // what the person in `by` said each person gets
 	state:
 		| { is: 'open' }
 		| { is: 'suggested'; by: string } // waiting for a leader to set its reward
@@ -209,7 +254,7 @@ interface Task {
 		| { is: 'missed'; at: string };
 }
 
-interface CoinEntry { id: string; person: string; amount: number; at: string; why: 'task' | 'purchase' | 'refund' | 'adjustment'; source?: string }
+interface CoinEntry { id: string; person: string; amount: number; at: string; why: 'task' | 'purchase' | 'refund' | 'adjustment'; source?: string /* what it was for, and never the same twice. For a team, the task and the person */ }
 
 interface Item { id: string; title: string; icon?: string; price: number; stock?: number; weekly?: number }
 

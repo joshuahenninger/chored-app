@@ -257,6 +257,27 @@ test("a leader needs their own PIN to change someone else's", async () => {
 	expect(await signIn(mom.id, '8642')).toBe(200);
 });
 
+test('a leader with a PIN needs it to make someone else a leader', async () => {
+	const sam = await add('Sam');
+	const roles = async () => (await lead('GET /group')).people.map(({ name, role }) => [name, role]);
+	const ways: [string, object][] = [
+		['POST /people/edit', { person: sam.id, name: 'Sam', face: '1🐸', role: 'leader' }],
+		['POST /people', { name: 'Mom', face: '1🐸', role: 'leader' }],
+	];
+	await lead('POST /pin', { pin: '2468' });
+	for (const [route, input] of ways) {
+		for (const wrong of [{}, { yourPin: '0000' }]) expect((await call(dad, route, { ...input, ...wrong })).body).toEqual({ problem: { is: 'wrongPin' } });
+	}
+	expect(await roles()).toEqual([['Dad', 'leader'], ['Sam', 'member']]);
+	for (const [route, input] of ways) expect((await call(dad, route, { ...input, yourPin: '2468' })).status).toBe(200);
+	expect(await roles()).toEqual([['Dad', 'leader'], ['Sam', 'leader'], ['Mom', 'leader']]);
+
+	// Everything else about a person stays as easy as it was.
+	const edits = [{ name: 'Sammy', role: 'leader' }, { name: 'Sam', role: 'member' }, { name: 'Sammy', role: 'member' }];
+	for (const edit of edits) expect((await call(dad, 'POST /people/edit', { person: sam.id, face: '1🐸', ...edit })).status).toBe(200);
+	expect((await call(dad, 'POST /people', { name: 'Kim', face: '1🐸', role: 'member' })).status).toBe(200);
+});
+
 test('wrong guesses at a PIN count the same wherever they are made', async () => {
 	const sam = await add('Sam');
 	const [phone, tablet] = [await connect(sam.id), await connect(null)];

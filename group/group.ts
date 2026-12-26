@@ -121,7 +121,7 @@ const ROUTES: Record<string, Route> = {
 	'POST /tickets/refund': leader((group, input, by) => group.store.refund(ticketId(input), by.id)),
 	'POST /coins': leader((group, input, by) => group.adjustCoins(readId(input, 'person'), readAmount(input), readNote(input), by.id)),
 	'GET /export': leader((group) => group.everything()),
-	'POST /people': leader((group, input, by) => void group.addPerson(input, by.id)),
+	'POST /people': leader((group, input, by) => group.addPersonAs(by.id, input)),
 	'POST /people/edit': leader((group, input, by) => group.editPerson(input, by.id)),
 	'POST /people/remove': leader((group, input, by) => group.removePerson(readId(input, 'person'), by.id)),
 	'POST /people/pin': leader((group, input, by) => group.setPin(readId(input, 'person'), input, by.id)),
@@ -361,6 +361,13 @@ export class Group extends DurableObject<Env> {
 		return id;
 	}
 
+	/** Adds a person, when a leader asks for it. */
+	async addPersonAs(by: string, input: Input): Promise<void> {
+		const guess = await readGuess(input, by);
+		if (readRole(input) === 'leader') this.prove(by, guess);
+		this.addPerson(input, by);
+	}
+
 	private addDevice(secretHash: string, person: string | null, about: string): void {
 		const device = this.records.addDevice(secretHash, person, about);
 		this.history.add({ what: 'device connected', by: person, person, about: device, details: { about } });
@@ -416,6 +423,12 @@ export class Group extends DurableObject<Env> {
 		this.records.setPinMisses(id, 0, 0);
 	}
 
+	/** Makes sure that whoever asks is who the device says, if they have a PIN. They may have left it open for anyone. */
+	private prove(by: string, guess: string | null): void {
+		const asker = this.records.person(by);
+		if (asker.pin) this.checkPin(asker, guess);
+	}
+
 	/** Makes sure that the people a task names are in the group. */
 	known<Details extends Pick<TaskDetails, 'reserved' | 'teamwork'>>(details: Details): Details {
 		const { reserved, teamwork } = details;
@@ -455,15 +468,14 @@ export class Group extends DurableObject<Env> {
 		this.history.add({ what: 'person removed', by, person: id, details: { name, coins: this.coins.balance(id) } });
 	}
 
-	/** Sets or removes a PIN, after checking the PIN of whoever asks. Their device may have been left open for anyone. */
+	/** Sets or removes a PIN, after checking the PIN of whoever asks. */
 	async setPin(id: string, input: Input, by: string): Promise<void> {
 		const pin = input.pin === null ? null : await hashPin(id, readPin(input));
-		const guess = 'yourPin' in input ? await hashPin(by, readPin(input, 'yourPin')) : null;
+		const guess = await readGuess(input, by);
 		this.records.person(id);
-		const asker = this.records.person(by);
-		if (asker.pin) this.checkPin(asker, guess);
 		// Someone without a PIN can't prove who they are, so all they can do is choose their own.
-		else if (id !== by) throw new Refusal({ is: 'needsPin' });
+		if (id !== by && !this.records.person(by).pin) throw new Refusal({ is: 'needsPin' });
+		this.prove(by, guess);
 		this.savePin(id, pin, by);
 	}
 
@@ -473,9 +485,12 @@ export class Group extends DurableObject<Env> {
 		this.history.add({ what: pin ? 'pin set' : 'pin removed', by, person: id });
 	}
 
-	editPerson(input: Input, by: string): void {
+	async editPerson(input: Input, by: string): Promise<void> {
+		const guess = await readGuess(input, by);
 		const before = this.records.person(readId(input, 'person'));
 		const [name, face, role] = [readName(input), readFace(input), readRole(input)];
+		// A new leader could change the PIN of whoever left this device open.
+		if (before.role === 'member' && role === 'leader') this.prove(by, guess);
 		if (before.role === 'leader' && role === 'member' && this.records.leaderCount() === 1) throw new Refusal({ is: 'lastLeader' });
 		this.records.editPerson(before.id, name, face, role);
 		if (face.slice(1) !== before.face.slice(1)) this.pictures.forgetFace(before.face);
@@ -486,3 +501,5 @@ export class Group extends DurableObject<Env> {
 }
 
 const hashPin = (person: string, pin: string) => sha256(`${person}:${pin}`);
+/** Reads what whoever asks says their own PIN is, hashed. Nothing, when they didn't say. */
+const readGuess = async (input: Input, by: string) => ('yourPin' in input ? hashPin(by, readPin(input, 'yourPin')) : null);

@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import type { Person, PersonView, Task } from '../shared/api.ts';
-import { doersOf, sharesOf, worthOf } from '../shared/team.ts';
+import { doersOf, sharesOf, teamworkOf, worthOf } from '../shared/team.ts';
 import { Buddy } from './Buddy.tsx';
 import { Coins } from './Coins.tsx';
 import { Face, Icon } from './Face.tsx';
@@ -9,7 +9,7 @@ import type { Change } from './GroupPage.tsx';
 import type { Trouble } from './group.ts';
 import { Symbol } from './Symbol.tsx';
 import { NoteForm, SuggestForm, TaskForm } from './TaskForm.tsx';
-import { DivideForm, TeamForm } from './Teamwork.tsx';
+import { TeamForm } from './Teamwork.tsx';
 import { en as text } from './text/en.ts';
 
 /** How many repeating tasks the board lists before they show up. */
@@ -17,7 +17,7 @@ const SOON = 5;
 /** The longest wait before looking at the clock again. A browser's timer can't count much further than three weeks. */
 const DAY = 86_400_000;
 
-type Open = { is: 'add' } | { is: 'edit' | 'sendBack' | 'assign' | 'team' | 'divide'; task: Task };
+type Open = { is: 'add' } | { is: 'edit' | 'sendBack' | 'assign' | 'team'; task: Task };
 
 export function Board({ view, change }: { view: PersonView; change: Change }) {
 	const { you, people, tasks, tickets, lead, hasEqualTeams } = view;
@@ -50,23 +50,18 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 	const doerNames = ({ state }: Task) => doersOf(state).map(nameOf);
 	const isYours = ({ state }: Task) => doersOf(state).includes(you.id);
 	const isClaimant = ({ state }: Task) => doersOf(state)[0] === you.id;
-	/** Whether whoever claimed it says who gets what. */
-	const isDivided = ({ teamwork, state }: Task) => teamwork?.is === 'chosen' && doersOf(state).length > 1;
 	const button = (label: string, onClick: () => void, className = 'small') => (
 		<button className={className} disabled={isBusy} onClick={onClick}>
 			{label}
 		</button>
 	);
 	/** Says how a team is paid for a task. */
-	function howItPays({ teamwork, state, reserved }: Task): string | undefined {
-		if (teamwork?.is !== 'chosen') return teamwork ? text.team.card[teamwork.is] : undefined;
-		const divider = doersOf(state)[0];
-		if (divider === you.id) return text.team.youDivide;
-		if (divider || (reserved && reserved !== you.id)) return text.team.divides(nameOf(divider ?? reserved ?? ''));
-		return text.team.claimToDivide;
+	function howItPays(task: Task): string | undefined {
+		const teamwork = teamworkOf(task);
+		return teamwork ? text.team.card[teamwork.is] : undefined;
 	}
-	/** Whether this person can say that a task they are on is done. Finishing one that has to be divided is up to whoever claimed it. */
-	const canFinish = (task: Task) => isClaimant(task) || (hasEqualTeams && !isDivided(task));
+	/** What to send when a task is done or approved. A group without equal teams may let someone divide the reward, and then it needs the amounts. */
+	const finished = (task: Task) => ({ task: task.id, ...(!hasEqualTeams && { shares: Object.fromEntries(sharesOf(task)) }) });
 	/** What to ask this person about a team, and who stays on it whatever they pick. A helper can only add people. */
 	function askAboutTeam(task: Task) {
 		if (task.state.is === 'claimed' && isClaimant(task)) return { question: text.team.whoHelps, staying: [you.id] };
@@ -85,7 +80,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 		<TaskCard
 			key={task.id}
 			task={task}
-			pays={sharesOf(task)?.get(you.id) ?? worthOf(task)}
+			pays={sharesOf(task).get(you.id) ?? worthOf(task)}
 			status={status}
 			teamwork={howItPays(task)}
 			reservedFor={task.reserved && task.reserved !== you.id ? nameOf(task.reserved) : undefined}
@@ -133,9 +128,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 						: card(
 								task,
 								<>
-									{isDivided(task)
-										? button(text.board.checkAmounts, () => setOpen({ is: 'divide', task }), 'small go')
-										: button(text.board.approve, () => void act('POST /tasks/approve', { task: task.id }), 'small go')}
+									{button(text.board.approve, () => void act('POST /tasks/approve', finished(task)), 'small go')}
 									{button(text.board.sendBack, () => setOpen({ is: 'sendBack', task }))}
 									{task.teamwork && changeWho(task)}
 								</>,
@@ -165,7 +158,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 						task,
 						task.state.is === 'claimed' && (
 							<>
-								{canFinish(task) && button(text.board.done, () => (isDivided(task) ? setOpen({ is: 'divide', task }) : void act('POST /tasks/done', { task: task.id })), 'small go')}
+								{(isClaimant(task) || hasEqualTeams) && button(text.board.done, () => void act('POST /tasks/done', finished(task)), 'small go')}
 								{changeTeam(task)}
 								{button(doersOf(task.state).length === 1 || (isClaimant(task) && !hasEqualTeams) ? text.board.giveBack : text.board.leave, () => void act('POST /tasks/give-back', { task: task.id }))}
 							</>
@@ -272,18 +265,6 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 							{text.board.backToBoard}
 						</button>
 					)}
-				</Sheet>
-			)}
-			{open?.is === 'divide' && (
-				<Sheet title={open.task.title} onClose={close}>
-					<DivideForm
-						key={doersOf(now(open.task).state).join()}
-						task={now(open.task)}
-						people={people}
-						note={open.task.state.is === 'done' && open.task.state.shares ? text.team.chose : undefined}
-						submit={open.task.state.is === 'done' ? text.board.approve : text.board.done}
-						onSubmit={(shares) => save(open.task.state.is === 'done' ? 'POST /tasks/approve' : 'POST /tasks/done', { task: open.task.id, shares })}
-					/>
 				</Sheet>
 			)}
 			{open?.is === 'assign' && (

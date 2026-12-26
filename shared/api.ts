@@ -45,17 +45,18 @@ export type TaskState =
 	| { is: 'open' }
 	/** `sentBack` is a leader's note when they sent it back. It is empty when they said nothing. */
 	| ({ is: 'claimed'; until: string | null; sentBack: string | null } & Doers)
-	/** Waiting for a leader to check it. `shares` is what whoever claimed it said each person gets, when that is up to them. */
-	| ({ is: 'done'; shares?: Record<string, number> | null } & Doers);
+	/** Waiting for a leader to check it. */
+	| ({ is: 'done' } & Doers);
 
 /** How people who do a task together are paid. */
 export type Teamwork =
 	/** Everyone gets the whole reward. */
 	| { is: 'each' }
 	/** Everyone gets the same whole number of coins, and `rest` says what happens to the few that are left over. */
-	| { is: 'split'; rest: Rest }
-	/** Whoever claimed it says how much each person gets when they finish it. A leader who checks it can change that. */
-	| { is: 'chosen' };
+	| { is: 'split'; rest: Rest };
+
+/** What a task may have saved. Nobody can pick `chosen`, and `teamworkOf` says what it counts as. */
+export type SavedTeamwork = Teamwork | { is: 'chosen' };
 
 /** Who gets the coins that a team can't split evenly. */
 export type Rest =
@@ -86,7 +87,7 @@ export interface Task {
 	/** The only person who may claim it. If it is for a team, they can still add anyone to it. */
 	reserved: string | null;
 	/** How a team is paid. Nothing, when only one person can do it. A group from before teamwork doesn't say. */
-	teamwork?: Teamwork | null;
+	teamwork?: SavedTeamwork | null;
 	state: TaskState;
 }
 

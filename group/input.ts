@@ -100,7 +100,7 @@ export interface TaskDetails extends Settings {
 
 function readTeamwork(input: Input): Teamwork {
 	const teamwork = readInside(input, 'teamwork');
-	const how = read(teamwork, 'is', /^(each|split|chosen)$/) as Teamwork['is'];
+	const how = read(teamwork, 'is', /^(each|split)$/) as Teamwork['is'];
 	if (how !== 'split') return { is: how };
 	const rest = readInside(teamwork, 'rest');
 	const is = read(rest, 'is', /^(up|claimant|people|everyone|nobody)$/) as Rest['is'];
@@ -119,13 +119,6 @@ export function readTask(input: Input): TaskDetails {
 		reserved: orNull(input, 'reserved', () => readId(input, 'reserved')),
 		teamwork: 'teamwork' in input ? orNull(input, 'teamwork', () => readTeamwork(input)) : null,
 	};
-}
-
-/** Reads how many coins each person gets, by their id, if anyone said so. */
-export function readShares(input: Input): Map<string, number> | undefined {
-	if (!('shares' in input)) return undefined;
-	const shares = readInside(input, 'shares');
-	return new Map(Object.keys(shares).map((person) => [person, readWhole(shares, person, MOST_COINS * 2)]));
 }
 
 export type ItemDetails = Omit<StoreItem, 'id' | 'bought'>;

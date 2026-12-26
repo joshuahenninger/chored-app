@@ -5,7 +5,7 @@ import { Coins } from './coins.ts';
 import { exportAll } from './export.ts';
 import { Fun } from './fun.ts';
 import { History } from './history.ts';
-import { type Input, orNull, readAbout, readAmount, readData, readExtras, readFace, readGoal, readId, readIds, readItem, readName, readNote, readPin, readPrice, readPushAddress, readRole, readSettings, readShares, readTask, readTemplate, readTimeZone, readTitle, type TaskDetails } from './input.ts';
+import { type Input, orNull, readAbout, readAmount, readData, readExtras, readFace, readGoal, readId, readIds, readItem, readName, readNote, readPin, readPrice, readPushAddress, readRole, readSettings, readTask, readTemplate, readTimeZone, readTitle, type TaskDetails } from './input.ts';
 import { Notifier } from './notifier.ts';
 import { Pictures } from './pictures.ts';
 import type { PushAddress } from './push.ts';
@@ -144,13 +144,13 @@ const ROUTES: Record<string, Route> = {
 	'POST /tasks/edit': leader((group, input, by) => group.tasks.edit(taskId(input), group.known(readTask(input)), by.id)),
 	'POST /tasks/remove': leader((group, input, by) => group.tasks.remove(taskId(input), by.id)),
 	'POST /tasks/assign': leader((group, input, by) => group.tasks.assign(taskId(input), orNull(input, 'person', () => group.records.person(readId(input, 'person')).id), by.id)),
-	'POST /tasks/approve': leader((group, input, by) => group.tasks.approve(taskId(input), readShares(input), by.id)),
+	'POST /tasks/approve': leader((group, input, by) => group.tasks.approve(taskId(input), by.id)),
 	'POST /tasks/send-back': leader((group, input, by) => group.tasks.sendBack(taskId(input), readNote(input), by.id)),
 	'POST /tasks/suggest': only('person', (group, { person }, input) => group.tasks.suggest(readTitle(input), readNote(input), person.id)),
 	'POST /tasks/claim': only('person', (group, { person }, input) => group.tasks.claim(taskId(input), person.id)),
 	'POST /tasks/give-back': only('person', (group, { person }, input) => group.tasks.giveBack(taskId(input), person.id)),
 	'POST /tasks/team': only('person', (group, { person }, input) => group.tasks.setTeam(taskId(input), readIds(input, 'people').map((id) => group.records.person(id).id), person)),
-	'POST /tasks/done': only('person', (group, { person }, input) => group.tasks.finish(taskId(input), readShares(input), person)),
+	'POST /tasks/done': only('person', (group, { person }, input) => group.tasks.finish(taskId(input), person)),
 };
 
 /** The protocol that a live page asks for. */

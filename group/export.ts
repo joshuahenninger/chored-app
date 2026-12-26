@@ -16,7 +16,7 @@ const TABLES: Record<string, string[]> = {
 const SECRET_FACTS = ['usedKey', 'pushKey'];
 /** The columns that hold a moment. */
 const TIMES = ['added', 'at', 'removed', 'seen', 'due', 'until', 'warn', 'remind', 'claimed_at', 'done_at', 'next', 'next_due', 'latest', 'bought', 'asked', 'reached', 'ended'];
-/** The columns that hold JSON. */
+/** The columns that hold JSON. Only some groups have `shares`, with what each person got for a task whose reward was divided. */
 const NESTED = ['details', 'schedule', 'teamwork', 'helpers', 'shares'];
 const DAY = 86_400_000;
 

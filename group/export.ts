@@ -1,7 +1,7 @@
 /** What each table is called in the download, and the columns that stay out because they open or guard something. */
 const TABLES: Record<string, string[]> = {
 	people: ['pin', 'pin_misses', 'pin_wait'],
-	devices: ['secret', 'acting', 'acting_until', 'push'],
+	devices: ['secret', 'signed_out', 'acting', 'acting_until', 'push'],
 	tasks: [],
 	templates: [],
 	remembered: [],

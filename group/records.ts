@@ -19,7 +19,9 @@ export type DeviceRow = {
 	id: string;
 	/** Nobody, for a shared device. */
 	person: string | null;
-	/** Who tapped their face on a shared device, and until when it stays theirs. */
+	/** Whether that person signed out, which leaves the device to everyone until they are back. */
+	signed_out: number;
+	/** Who tapped their face on a device that everyone can use, and until when it stays theirs. */
 	acting: string | null;
 	acting_until: number;
 	about: string;
@@ -55,7 +57,7 @@ export class Records {
 		this.sql = sql;
 		sql.exec(TABLES);
 		addColumns(sql, 'people', { removed: 'INTEGER' });
-		addColumns(sql, 'devices', { push: 'TEXT' });
+		addColumns(sql, 'devices', { push: 'TEXT', signed_out: 'INTEGER NOT NULL DEFAULT 0' });
 		for (const { id, face } of sql.exec<PersonRow>("SELECT * FROM people WHERE face GLOB '[0-9][0-9][0-9][0-9]'").toArray()) {
 			sql.exec('UPDATE people SET face = ? WHERE id = ?', `${face[0]}${FIRST_EMOJI[Number(face[1])]}`, id);
 		}
@@ -172,6 +174,11 @@ export class Records {
 
 	setActing(device: string, person: string | null, until: number): void {
 		this.sql.exec('UPDATE devices SET acting = ?, acting_until = ? WHERE id = ?', person, until, device);
+	}
+
+	/** Signs the person that a device belongs to in or out. Either way, nobody else is on it anymore. */
+	setSignedOut(device: string, isSignedOut: boolean): void {
+		this.sql.exec('UPDATE devices SET signed_out = ?, acting = NULL WHERE id = ?', isSignedOut ? 1 : 0, device);
 	}
 
 	/** Takes a person off every shared device, so that they have to tap their face again. */

@@ -5,7 +5,7 @@ import { Board } from './Board.tsx';
 import { leaveToApprove } from './cloudflare.ts';
 import { Coins, CurrencyContext } from './Coins.tsx';
 import { Face, GroupContext, Icon } from './Face.tsx';
-import { PersonForm, PinForm, Sheet, TroubleNote } from './forms.tsx';
+import { PersonForm, PinForm, Question, Sheet, TroubleNote } from './forms.tsx';
 import { Frame } from './Frame.tsx';
 import { Celebration, GoalCard, Leaderboard, SoundSwitch } from './Fun.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
@@ -16,7 +16,7 @@ import { follow } from './live.ts';
 import { ManagePage } from './ManagePage.tsx';
 import { SetPin } from './PersonScreen.tsx';
 import { NotifySwitch } from './NotifySwitch.tsx';
-import { keepNotified } from './notify.ts';
+import { isNotified, keepNotified } from './notify.ts';
 import { StorePage } from './StorePage.tsx';
 import { connect, lose, refreshFor, type Show } from './setup.ts';
 import { Symbol } from './Symbol.tsx';
@@ -256,8 +256,26 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 
 /** What a person can change about themselves and the device they are holding. */
 function You({ view, group, change, onClose }: { view: PersonView; group: SavedGroup; change: Change; onClose: () => void }) {
-	const { you, isShared, push, fun } = view;
+	const { you, isShared, canSignOut, push, fun } = view;
 	const [isSettingPin, setIsSettingPin] = useState(false);
+	const [isSigningOut, setIsSigningOut] = useState(false);
+
+	if (isSigningOut && !you.hasPin) {
+		return (
+			<Sheet key="firstPin" title={text.signOut.pinFirst} onClose={onClose}>
+				<p>{text.signOut.pinWhy}</p>
+				<PinForm label={text.pin.new} onPin={(pin) => change('POST /pin', { pin })} />
+			</Sheet>
+		);
+	}
+	if (isSigningOut) {
+		return (
+			<Question key="signOut" title={text.signOut.title} yes={text.signOut.yes} onYes={() => change('POST /sign-out')} onClose={onClose}>
+				<p>{text.signOut.means}</p>
+				{isNotified(push ?? null) && <p>{text.signOut.notified}</p>}
+			</Question>
+		);
+	}
 
 	if (isSettingPin) {
 		return (
@@ -286,6 +304,16 @@ function You({ view, group, change, onClose }: { view: PersonView; group: SavedG
 			{!isShared && push !== undefined && <NotifySwitch address={push} group={group} change={change} />}
 			{fun.celebrates && <SoundSwitch />}
 			{!isShared && <HomeScreen group={group} />}
+			{canSignOut && (
+				<button className="option" onClick={() => setIsSigningOut(true)}>
+					<Icon icon="👋" />
+					<span>
+						{text.signOut.yes}
+						<small>{text.signOut.what}</small>
+					</span>
+					<Symbol is="next" />
+				</button>
+			)}
 			<a className="option" href="#privacy">
 				<Icon icon="🛡️" />
 				{text.privacy.title}

@@ -30,7 +30,7 @@ export const CORS = {
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
-/** How long a shared device stays with the person who tapped, after the last thing they did. */
+/** How long a device that everyone can use stays with the person who tapped, after the last thing they did. */
 const STAY = 5 * MINUTE;
 const FREE_GUESSES = 4;
 
@@ -58,6 +58,9 @@ type Caller =
 	| { is: 'person'; device: DeviceRow; person: PersonRow };
 type CallerWho<Is extends Caller['is']> = Extract<Caller, { is: Is }>;
 
+/** Whether the device belongs to the person who is using it, and not to everyone or to someone who signed out. */
+const isOwn = ({ device, person }: CallerWho<'person'>) => device.person === person.id;
+
 /** Does one thing. When it returns nothing, the answer is the caller's new view. */
 type Route = (group: Group, caller: Caller, input: Input, secretHash: string) => unknown;
 
@@ -75,6 +78,14 @@ function leader(run: (group: Group, input: Input, person: PersonRow) => unknown)
 	});
 }
 
+/** For what someone may only do on their own device. */
+function own(run: (group: Group, device: DeviceRow, person: PersonRow, input: Input) => unknown): Route {
+	return only('person', (group, caller, input) => {
+		if (!isOwn(caller)) throw new Refusal({ is: 'notAllowed' });
+		return run(group, caller.device, caller.person, input);
+	});
+}
+
 const taskId = (input: Input) => readId(input, 'task');
 const templateId = (input: Input) => readId(input, 'template');
 const itemId = (input: Input) => readId(input, 'item');
@@ -87,11 +98,13 @@ const ROUTES: Record<string, Route> = {
 	'POST /join': only('invite', (group, { person }, input, secretHash) => group.join(person, input, secretHash)),
 	'POST /tap': only('faces', (group, { device }, input) => group.tap(device, input)),
 	'POST /leave': only('person', (group, { device }) => group.records.setActing(device.id, null, 0)),
-	'POST /pin': only('person', (group, { device, person }, input) => {
-		// Anyone can tap a face that has no PIN, so a shared device can't be where one is chosen.
-		if (!device.person) throw new Refusal({ is: 'notAllowed' });
-		return group.setPin(person.id, input, person.id);
+	'POST /sign-out': own((group, device, person) => {
+		// Without a PIN, anyone could sign back in as them.
+		if (!person.pin) throw new Refusal({ is: 'needsPin' });
+		group.records.setSignedOut(device.id, true);
 	}),
+	// Anyone can tap a face that has no PIN, so a shared device can't be where one is chosen.
+	'POST /pin': own((group, _, person, input) => group.setPin(person.id, input, person.id)),
 	'GET /history': leader((group, { before }) => group.history.shown(Number(before ?? Number.MAX_SAFE_INTEGER))),
 	'POST /pictures': (group, caller, input) => {
 		// A new group's first leader chooses a face before they are in it.
@@ -114,17 +127,11 @@ const ROUTES: Record<string, Route> = {
 	'POST /people/pin': leader((group, input, by) => group.setPin(readId(input, 'person'), input, by.id)),
 	'POST /invites': leader((group, input, by) => group.invite(input, by.id)),
 	// For moving to the home screen, where a phone may not know the group yet.
-	'POST /invites/mine': only('person', (group, { device, person }) => {
-		if (!device.person) throw new Refusal({ is: 'notAllowed' });
-		return group.invite({ person: person.id }, person.id);
-	}),
+	'POST /invites/mine': own((group, _, person) => group.invite({ person: person.id }, person.id)),
 	'GET /push/key': only('person', async (group) => ({ key: await group.notifier.key() })),
-	'POST /push': only('person', (group, { device }, input) => {
-		// Whoever walks past a shared device would read what is for someone else.
-		if (!device.person) throw new Refusal({ is: 'notAllowed' });
-		return group.notifier.turnOn(device, readPushAddress(input));
-	}),
-	'POST /push/off': only('person', (group, { device }) => group.records.setPush(device.id, null)),
+	// Whoever walks past a shared device would read what is for someone else.
+	'POST /push': own((group, device, _, input) => group.notifier.turnOn(device, readPushAddress(input))),
+	'POST /push/off': own((group, device) => group.records.setPush(device.id, null)),
 	'POST /devices/disconnect': leader((group, input, by) => group.disconnect(readId(input, 'device'), by.id)),
 	'POST /settings': leader((group, input, by) => group.saveSettings(input, by.id)),
 	'POST /extras': leader((group, input, by) => group.fun.saveExtras(readExtras(input), by.id)),
@@ -195,7 +202,7 @@ export class Group extends DurableObject<Env> {
 		if (device) {
 			this.records.markSeen(device, now);
 			const caller = this.callerOn(device, now);
-			if (caller.is === 'person' && !device.person) this.records.setActing(device.id, device.acting, now + STAY);
+			if (caller.is === 'person' && !isOwn(caller)) this.records.setActing(device.id, device.acting, now + STAY);
 			return caller;
 		}
 		const invite = this.records.invite(secretHash, now);
@@ -205,7 +212,8 @@ export class Group extends DurableObject<Env> {
 	}
 
 	private callerOn(device: DeviceRow, now: number): CallerWho<'person' | 'faces'> {
-		const id = device.person ?? (device.acting_until >= now ? device.acting : null);
+		const { person, signed_out, acting, acting_until } = device;
+		const id = person && !signed_out ? person : acting_until >= now ? acting : null;
 		return id ? { is: 'person', device, person: this.records.person(id) } : { is: 'faces', device };
 	}
 
@@ -293,8 +301,10 @@ export class Group extends DurableObject<Env> {
 					...now,
 					is: 'person',
 					you: showPerson(person),
-					isShared: !device.person,
-					push: device.push && (JSON.parse(device.push) as PushAddress).endpoint,
+					isShared: !isOwn(caller),
+					canSignOut: isOwn(caller),
+					// Someone who borrows a device doesn't see where its owner's notifications go.
+					push: isOwn(caller) ? device.push && (JSON.parse(device.push) as PushAddress).endpoint : null,
 					people,
 					tasks: this.tasks.board(person),
 					coins: this.coins.balance(person.id),
@@ -377,7 +387,7 @@ export class Group extends DurableObject<Env> {
 		return { secret };
 	}
 
-	/** Lets a person use a shared device, after checking their PIN if they have one. */
+	/** Lets a person use a device that everyone can use, after checking their PIN if they have one. A device of their own is theirs again. */
 	async tap(device: DeviceRow, input: Input): Promise<void> {
 		const id = readId(input, 'person');
 		const guess = 'pin' in input ? await hashPin(id, readPin(input)) : null;
@@ -396,7 +406,8 @@ export class Group extends DurableObject<Env> {
 		} else if (person.role === 'leader') {
 			throw new Refusal({ is: 'needsPin' });
 		}
-		this.records.setActing(device.id, id, now + STAY);
+		if (device.person === id) this.records.setSignedOut(device.id, false);
+		else this.records.setActing(device.id, id, now + STAY);
 	}
 
 	/** Makes sure that the people a task names are in the group. */

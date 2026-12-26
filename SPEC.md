@@ -33,7 +33,7 @@ The board is the home screen. Everyone in the group sees the same one, and it up
 - **Mine** lists what this person claimed, and what they help someone else with.
 - **Being done** shows who is working on what.
 - A task that is past its due time says **Overdue** until someone does it. It still pays the same.
-- The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their PIN, notifications, the sound, the home screen steps, and the privacy page.
+- The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their PIN, notifications, the sound, the home screen steps, signing out, and the privacy page.
 
 A leader also sees **Needs you**, with tasks to check and tickets to hand over, and **Coming up**, with the next repeating tasks and when they show up.
 
@@ -184,6 +184,7 @@ A phone can buzz while Chored is closed. Each device has its own switch behind t
 - A leader can set up a shared device, such as a tablet on the fridge. It shows everyone's faces, and people tap theirs.
 - On a shared device, members can have a 4-digit PIN, and leaders must have one. The group's Worker checks PINs. After five wrong guesses in a row a person has to wait a minute, and each wrong guess after that doubles the wait, up to an hour.
 - A shared device goes back to the faces after two minutes without a touch, or when the person selects **I'm done**.
+- Anyone can sign out on their own device, to let someone else use it for a while. It stays in the group and works like a shared device until they are back, and their PIN makes it theirs again. Signing out asks them to choose a PIN first if they have none. Their notifications still come to it, but whoever borrows it can't change anything about the device.
 - People choose their own PIN on their own device. A leader can set or remove anyone's PIN from any device. Members can't choose one on a shared device, because anyone could tap a face that has no PIN and lock its owner out.
 - A leader can disconnect a device.
 - A leader can remove a person, but not themselves. That disconnects the person's devices, and any task they have goes back to the board unpaid. A task they had with others stays with the others. Their coin entries stay on record.
@@ -228,7 +229,7 @@ The group's Worker keeps everything in one SQLite database, and it makes every c
 
 ```ts
 interface Person { id: string; name: string; face: string; /* a digit that picks the color, and then a picture */ role: 'leader' | 'member'; pin?: string } // the PIN is stored hashed
-interface Device { id: string; secret: string; person?: string; acting?: string; about: string; push?: string } // a shared device has no person, and remembers who tapped. The secret is stored hashed. `push` is where its notifications go
+interface Device { id: string; secret: string; person?: string; signedOut: boolean; acting?: string; about: string; push?: string } // a shared device has no person. While it is shared, or its person is signed out, it remembers who tapped. The secret is stored hashed. `push` is where its notifications go
 
 interface Template { id: string; title: string; icon?: string; reward: number; checked: boolean; teamwork?: Teamwork; schedule: Schedule; missed: 'replace' | 'add' }
 

@@ -11,7 +11,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 
 /** What the group says it can do, when the test pretends that it is an older one. */
 let pretendAbility: number | undefined;
-const aged = (text: string) => (pretendAbility ? text.replace(/"ability":\d+/, `"ability":${pretendAbility}`).replace(/"push":(null|"[^"]*"),/, '').replace('"hasTeamwork":true,', '') : text);
+const aged = (text: string) => (pretendAbility ? text.replace(/"ability":\d+/, `"ability":${pretendAbility}`).replace(/"push":(null|"[^"]*"),/, '').replace('"hasTeamwork":true,', '').replace('"canSignOut":true,', '') : text);
 let addressExists = false;
 let approve = true;
 let challenge = '';
@@ -542,6 +542,7 @@ try {
 	await press(phone, 'You and this device');
 	await phone.getByRole('link', { name: 'Privacy' }).waitFor();
 	assert.equal(await phone.getByRole('button', { name: /^Notifications/ }).count(), 0, 'an older group has no notifications to turn on');
+	assert.equal(await phone.getByRole('button', { name: /^Sign out/ }).count(), 0, 'and nobody can sign out');
 	await press(phone, 'Close');
 	approve = false;
 	await press(laptop, 'Update the group');
@@ -639,6 +640,31 @@ try {
 	await deleting.getByRole('button', { name: 'Delete the task' }).click();
 	await laptop.getByRole('dialog').first().waitFor({ state: 'detached' });
 	await lawn(icon).waitFor({ state: 'detached' });
+
+	await press(icon, 'You and this device');
+	await shot(icon, 'youSignOut');
+	await icon.getByRole('button', { name: /^Sign out/ }).click();
+	await titled(icon, 'Choose a PIN first');
+	await shot(icon, 'pinFirst');
+	await icon.getByLabel('New 4-digit PIN').pressSequentially('1357');
+	await titled(icon, 'Sign out on this device?');
+	await shot(icon, 'signOut');
+	await press(icon, 'Sign out');
+	await titled(icon, "Who's here?");
+	await icon.reload();
+	await titled(icon, "Who's here?");
+	await press(icon, 'Dad');
+	await icon.getByLabel('Your PIN').pressSequentially('2468');
+	await titled(icon, 'Hi, Dad');
+	await press(icon, 'You and this device');
+	await icon.getByRole('link', { name: 'Privacy' }).waitFor();
+	assert.equal(await icon.getByRole('button', { name: /PIN|^Sign out/ }).count(), 0, "someone else's device has nothing of theirs to change");
+	await press(icon, 'Close');
+	await press(icon, "I'm done");
+	await press(icon, 'Sam');
+	await icon.getByLabel('Your PIN').pressSequentially('1357');
+	await titled(icon, 'Hi, Sam');
+	assert.equal(await icon.getByRole('button', { name: "I'm done" }).count(), 0, 'their own device is theirs again');
 
 	const old = { is: 'person', you: { id: 'x', name: 'Dad', face: '0🦊', role: 'leader', hasPin: false }, isShared: false, people: [], devices: [] };
 	await newPhone.context().route('https://*.workers.dev/**', (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' }, json: old }));

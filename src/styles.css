@@ -518,6 +518,30 @@ legend {
 	overflow-wrap: anywhere;
 }
 
+.tapFaces button[aria-pressed='true'] {
+	--edge: var(--button-edge);
+	border-color: var(--button);
+	color: var(--on-button);
+	background: var(--button);
+}
+
+.share {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.share > span:not(.face) {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.share input:not([type='checkbox'], [type='radio']) {
+	width: 7rem;
+	margin: 0;
+}
+
 .list {
 	margin: 0;
 	padding: 0;
@@ -561,6 +585,11 @@ legend {
 
 .cards .actions:has(.small ~ .small) .small {
 	flex: 1;
+}
+
+.cards .actions:has(.small ~ .small ~ .small) .small {
+	flex: auto;
+	padding-inline: 0.625rem;
 }
 
 .cards {
@@ -957,8 +986,13 @@ nav button[aria-current='true'] {
 	border-left: 3px solid var(--line);
 }
 
-.inside label {
+.inside label,
+.inside fieldset {
 	margin-top: 0.75rem;
+}
+
+.inside small {
+	margin-top: 0.5rem;
 }
 
 .chips {

@@ -4,6 +4,7 @@ import { Icon } from './Face.tsx';
 import { type Act, TroubleNote } from './forms.tsx';
 import type { Trouble } from './group.ts';
 import { IconField } from './Picker.tsx';
+import { TeamworkFields, withPresent } from './Teamwork.tsx';
 import { suggestEmoji } from './text/emoji.ts';
 import { en as text } from './text/en.ts';
 
@@ -78,15 +79,17 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 	const [minutes, setMinutes] = useState(given?.minutes ?? 0);
 	const [reserved, setReserved] = useState(given?.reserved ?? '');
 	const [checked, setChecked] = useState(given?.checked ?? lead.settings.checked);
+	const [teamwork, setTeamwork] = useState(() => withPresent(given?.teamwork, people));
 	const [golden, setGolden] = useState(task?.golden ?? false);
 	const [repeat, setRepeat] = useState(() => startRepeat(template));
 	/** Once someone sets anything but the name, choosing a name no longer fills in the rest. */
 	const [isTouched, setIsTouched] = useState(given !== undefined);
-	const [isMoreOpen, setIsMoreOpen] = useState(Boolean(given && (given.note || task?.due || task?.golden || given.minutes || given.reserved)));
+	const [isMoreOpen, setIsMoreOpen] = useState(Boolean(given && (given.note || task?.due || task?.golden || given.minutes || given.reserved || given.teamwork)));
 	const [trouble, setTrouble] = useState<Trouble>();
 	const [isBusy, setIsBusy] = useState(false);
 	const repeats = repeat.repeat !== 'never';
-	const isImpossible = (repeat.repeat === 'week' && repeat.days.length === 0) || (repeats && isDueTooEarly(repeat));
+	const picksNobody = teamwork?.is === 'split' && teamwork.rest.is === 'people' && teamwork.rest.people.length === 0;
+	const isImpossible = (repeat.repeat === 'week' && repeat.days.length === 0) || (repeats && isDueTooEarly(repeat)) || picksNobody;
 
 	function touch<Value>(set: (value: Value) => void) {
 		return (value: Value) => {
@@ -100,14 +103,15 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 		const used = lead.remembered.find((known) => known.title.toLowerCase() === typed.trim().toLowerCase());
 		if (!isIconChosen) setIcon(used ? used.icon : suggestEmoji(typed));
 		if (isTouched) return;
-		const fresh: RememberedTask = { title: '', icon: null, note: null, ...lead.settings, minutes: null, reserved: null };
+		const fresh: RememberedTask = { title: '', icon: null, note: null, ...lead.settings, minutes: null, reserved: null, teamwork: null };
 		const before = used ?? fresh;
 		setNote(before.note ?? '');
 		setReward(String(before.reward));
 		setChecked(before.checked);
 		setMinutes(before.minutes ?? 0);
 		setReserved(before.reserved ?? '');
-		if (before.note || before.minutes || before.reserved) setIsMoreOpen(true);
+		setTeamwork(withPresent(before.teamwork, people));
+		if (before.note || before.minutes || before.reserved || before.teamwork) setIsMoreOpen(true);
 	}
 
 	const typed = title.trim().toLowerCase();
@@ -116,7 +120,7 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 	async function save(event: FormEvent) {
 		event.preventDefault();
 		setIsBusy(true);
-		const details = { title: title.trim(), icon, note: note.trim() || null, reward: Number(reward), checked, minutes: minutes || null, reserved: reserved || null };
+		const details = { title: title.trim(), icon, note: note.trim() || null, reward: Number(reward), checked, minutes: minutes || null, reserved: reserved || null, teamwork };
 		setTrouble(
 			await onSubmit(repeats ? { ...details, schedule: toSchedule(repeat), missed: repeat.missed } : { ...details, golden, due: due ? new Date(due).toISOString() : null }),
 		);
@@ -188,6 +192,7 @@ export function TaskForm({ start = undefined, lead, people, submit, onSubmit }: 
 						))}
 					</select>
 				</label>
+				{lead.hasTeamwork && <TeamworkFields teamwork={teamwork} people={people} onChange={touch(setTeamwork)} />}
 				<label className="check">
 					<input type="checkbox" checked={checked} onChange={(event) => touch(setChecked)(event.target.checked)} />
 					<span>{text.task.checked}</span>

@@ -43,7 +43,7 @@ test('a task that someone claimed stays with them when the next one shows up', a
 	await call(phone, 'POST /tasks/claim', { task: tasks[0]?.id });
 	await toDay(1);
 	expect((await now()).tasks.map(({ state }) => state.is).sort()).toEqual(['claimed', 'open']);
-	expect(await history()).toEqual([]);
+	expect((await history()).map(({ is }) => is)).toEqual(['claimed']);
 });
 
 test('a template can let missed tasks add up', async () => {
@@ -110,16 +110,17 @@ test('history keeps who did what, when, and for how much, as it was then', async
 	await family.lead('POST /tasks/approve', { task });
 	await family.lead('POST /people/edit', { person: sam.id, name: 'Samuel', face: '1🐸', role: 'member' });
 
-	const [entry] = await history();
+	const [entry, claimed] = await history();
 	expect(entry).toMatchObject({ title: 'Dishes', person: 'Sam', amount: 8, by: 'Dad', is: 'paid' });
 	expect(Math.abs(Date.parse(entry?.at ?? '') - doneAt)).toBeLessThan(10_000);
+	expect(claimed).toMatchObject({ title: 'Dishes', person: 'Sam', amount: 0, by: null, is: 'claimed' });
 
 	await family.lead('POST /people/remove', { person: sam.id });
-	expect(await history()).toEqual([entry]);
+	expect(await history()).toEqual([entry, claimed]);
 });
 
 test('only leaders see the history, and it comes a page at a time', async () => {
-	for (let i = 0; i < 52; i++) {
+	for (let i = 0; i < 26; i++) {
 		const { tasks } = await family.lead('POST /tasks', { ...DISHES, title: `Task ${i}`, due: null });
 		await call(phone, 'POST /tasks/claim', { task: tasks[0]?.id });
 		await call(phone, 'POST /tasks/done', { task: tasks[0]?.id });
@@ -127,6 +128,9 @@ test('only leaders see the history, and it comes a page at a time', async () => 
 	expect((await call(phone, 'GET /history')).status).toBe(403);
 	const newest = await history();
 	expect(newest).toHaveLength(50);
-	expect(newest[0]).toMatchObject({ title: 'Task 51', by: null });
-	expect((await history(family.dad, `?before=${newest.at(-1)?.id}`)).map(({ title }) => title)).toEqual(['Task 1', 'Task 0']);
+	expect(newest[0]).toMatchObject({ title: 'Task 25', by: null });
+	expect((await history(family.dad, `?before=${newest.at(-1)?.id}`)).map(({ is, title }) => [is, title])).toEqual([
+		['paid', 'Task 0'],
+		['claimed', 'Task 0'],
+	]);
 });

@@ -120,18 +120,32 @@ export interface Ticket {
 	wasDeclined: boolean;
 }
 
-/** Something that moved coins or finished a task or a ticket. Only leaders see these. */
+/** Something that happened to a task, a ticket, or someone's coins. Only leaders see these. */
 export interface HistoryEntry {
 	id: number;
-	/** For a task, when it was finished and not when it was checked. */
+	/** For a task that paid, when it was finished and not when it was checked. */
 	at: string;
-	is: 'paid' | 'missed' | 'bought' | 'given' | 'refunded' | 'adjusted';
+	is:
+		| 'claimed'
+		/** Someone gave a task back. */
+		| 'returned'
+		| 'ranOut'
+		/** A leader gave someone a task. */
+		| 'assigned'
+		/** A leader put someone's task back on the board. */
+		| 'freed'
+		| 'paid'
+		| 'missed'
+		| 'bought'
+		| 'given'
+		| 'refunded'
+		| 'adjusted';
 	/** What it was. For coins that a leader gave or took, their reason. */
 	title: string | null;
 	icon: string | null;
 	/** Whose it was. For a missed task, whom it was for, if anyone. */
 	person: string | null;
-	/** Who approved it, handed it over or changed it, if someone else did. */
+	/** Who did it to them or for them, if someone else did. For a task that paid, who approved it. */
 	by: string | null;
 	/** How many coins the person got. It is below zero when they spent some. */
 	amount: number;

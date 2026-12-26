@@ -495,6 +495,8 @@ try {
 
 	assert.equal(await phone.getByRole('button', { name: 'History' }).count(), 0, 'only leaders have the history');
 	await press(laptop, 'History');
+	await leaves(laptop).getByText('Sam did it with Dad').first().waitFor();
+	for (const what of ['Sam claimed it', 'Sam added Dad to the team', 'Dad left the team', 'Dad joined the team']) await leaves(laptop).getByText(what).first().waitFor();
 	await dishes(laptop).getByText('Checked by Dad').waitFor();
 	await laptop.getByText('Great report card').waitFor();
 	await shot(laptop, 'history');

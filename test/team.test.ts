@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import type { Person, Rest, Task, Teamwork } from '../shared/api.ts';
+import type { HistoryEntry, Person, Rest, Task, Teamwork } from '../shared/api.ts';
 import { sharesOf } from '../shared/team.ts';
 import { startFamily } from './family.ts';
 
@@ -72,6 +72,7 @@ describe('in a group', () => {
 		const { lead } = await family.lead('GET /group');
 		return [sam, alex, kim].map(({ id }) => lead.coins[id]);
 	};
+	const history = async (): Promise<HistoryEntry[]> => (await call(family.dad, 'GET /history')).body;
 	const streaks = async () => (await Promise.all([samsPhone, alexsPhone, kimsPhone].map((phone) => call(phone, 'GET /group')))).map(({ body }) => body.fun.streak);
 
 	/** Adds a task. The first of the people claims it, and adds the others. */
@@ -176,6 +177,58 @@ describe('in a group', () => {
 		expect(await coins()).toEqual([11, 0, 0]);
 	});
 
+	test('the history has one entry for each person, with who helped them', async () => {
+		const task = await start({}, [sam, alex]);
+		await call(samsPhone, 'POST /tasks/done', { task });
+		await family.lead('POST /tasks/approve', { task });
+		const paid = async () => (await history()).slice(0, 2);
+		expect(await paid()).toMatchObject([
+			{ is: 'paid', title: 'Garage', person: 'Alex', helpers: ['Sam'], by: 'Dad', amount: 5 },
+			{ is: 'paid', title: 'Garage', person: 'Sam', helpers: ['Alex'], by: 'Dad', amount: 6 },
+		]);
+		await family.lead('POST /people/remove', { person: sam.id });
+		expect(await history()).toContainEqual(expect.objectContaining({ is: 'paid', person: 'Alex', helpers: ['Sam'], amount: 5 }));
+		const { body } = await call(family.dad, 'GET /export');
+		expect(body.tasks).toMatchObject([{ teamwork: GARAGE.teamwork, person: sam.id, helpers: [alex.id] }]);
+		expect(body.coins.map(({ person, amount }: { person: string; amount: number }) => [person, amount])).toEqual([
+			[sam.id, 6],
+			[alex.id, 5],
+		]);
+	});
+
+	test('the history says who had a task, and who was on their team', async () => {
+		const task = await start({}, [sam, alex]);
+		await call(samsPhone, 'POST /tasks/team', { task, people: [sam.id, kim.id] });
+		await family.lead('POST /tasks/team', { task, people: [sam.id, kim.id, alex.id] });
+		await call(kimsPhone, 'POST /tasks/give-back', { task });
+		await call(samsPhone, 'POST /tasks/give-back', { task });
+		await family.lead('POST /tasks/assign', { task, person: kim.id });
+		await family.lead('POST /tasks/assign', { task, person: null });
+		expect((await history()).map(({ is, person, by, helpers }) => [is, person, by, helpers]).reverse()).toEqual([
+			['claimed', 'Sam', null, []],
+			['joined', 'Alex', 'Sam', ['Sam']],
+			['left', 'Alex', 'Sam', ['Sam']],
+			['joined', 'Kim', 'Sam', ['Sam']],
+			['joined', 'Alex', 'Dad', ['Sam', 'Kim']],
+			['left', 'Kim', null, ['Sam', 'Alex']],
+			['returned', 'Sam', null, ['Alex']],
+			['assigned', 'Kim', 'Dad', []],
+			['freed', 'Kim', 'Dad', []],
+		]);
+		expect((await call(samsPhone, 'GET /history')).status).toBe(403);
+	});
+
+	test('a change to a finished task shows when it was made, and not when the task was finished', async () => {
+		const task = await start({ minutes: 30 }, [sam]);
+		await call(samsPhone, 'POST /tasks/done', { task });
+		await family.cloudflare.skipAhead(60 * MINUTE);
+		await family.lead('POST /tasks/team', { task, people: [sam.id, alex.id] });
+		await family.lead('POST /tasks/approve', { task });
+		const [alexPaid, , joined] = await history();
+		expect([alexPaid?.is, joined?.is]).toEqual(['paid', 'joined']);
+		expect(Date.parse(joined?.at ?? '') - Date.parse(alexPaid?.at ?? '')).toBeGreaterThan(59 * MINUTE);
+	});
+
 	test('a task for one person waits for them, and then they can add others', async () => {
 		const task = await start({ reserved: sam.id }, []);
 		expect((await call(alexsPhone, 'POST /tasks/claim', { task })).status).toBe(403);
@@ -215,6 +268,7 @@ describe('in a group', () => {
 		expect((await taskNow())?.state.is).toBe('claimed');
 		await family.cloudflare.skipAhead(31 * MINUTE);
 		expect((await taskNow())?.state).toEqual({ is: 'open' });
+		expect((await history())[0]).toMatchObject({ is: 'ranOut', person: 'Sam', helpers: ['Alex'], by: null });
 	});
 
 	test('a leader changes who did a finished task before it pays', async () => {

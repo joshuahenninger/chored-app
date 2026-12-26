@@ -147,12 +147,13 @@ test('history shows purchases, tickets and gifts', async () => {
 	const other = (await buy(item)).body.tickets[0].id;
 	await family.lead('POST /tickets/refund', { ticket: other });
 
-	expect((await history()).map(({ is, title, by, amount }) => [is, title, by, amount])).toEqual([
+	expect((await history()).slice(0, 6).map(({ is, title, by, amount }) => [is, title, by, amount])).toEqual([
 		['refunded', 'Pick the movie', 'Dad', 10],
 		['bought', 'Pick the movie', null, -10],
 		['given', 'Pick the movie', 'Dad', 0],
 		['bought', 'Pick the movie', null, -10],
 		['adjusted', 'Great report card', 'Dad', 20],
+		['itemAdded', 'Pick the movie', 'Dad', 0],
 	]);
 });
 

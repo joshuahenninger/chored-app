@@ -120,7 +120,7 @@ export class Fun {
 		const current = this.goalRow();
 		if (current && current.reached === null) {
 			this.sql.exec('UPDATE goals SET title = ?, icon = ?, amount = ? WHERE id = ?', title, icon, amount, current.id);
-			this.history.add({ what: 'goal edited', by, about: current.id, details });
+			this.history.add({ what: 'goal edited', by, about: current.id, details: { ...details, before: { title: current.title, amount: current.amount } } });
 			return this.addToGoal(0, by);
 		}
 		if (current) this.endGoal(by);
@@ -133,7 +133,7 @@ export class Fun {
 		const goal = this.goalRow();
 		if (!goal) return;
 		this.sql.exec('UPDATE goals SET ended = ? WHERE id = ?', Date.now(), goal.id);
-		this.history.add({ what: 'goal ended', by, about: goal.id, details: { title: goal.title, amount: goal.amount, earned: goal.earned, wasReached: goal.reached !== null } });
+		this.history.add({ what: 'goal ended', by, about: goal.id, details: { title: goal.title, icon: goal.icon, amount: goal.amount, earned: goal.earned, wasReached: goal.reached !== null } });
 	}
 
 	/** Counts what someone earned toward the goal. `by` is whoever made it count. */
@@ -142,7 +142,7 @@ export class Fun {
 		if (!goal || goal.reached !== null) return;
 		const isReached = goal.earned + earned >= goal.amount;
 		this.sql.exec('UPDATE goals SET earned = earned + ?, reached = ? WHERE id = ?', earned, isReached ? Date.now() : null, goal.id);
-		if (isReached) this.history.add({ what: 'goal reached', by, about: goal.id, details: { title: goal.title, amount: goal.amount } });
+		if (isReached) this.history.add({ what: 'goal reached', by, about: goal.id, details: { title: goal.title, icon: goal.icon, amount: goal.amount } });
 	}
 
 	/** Whether it is time for a task to turn golden. That comes once a day, at a time nobody can guess. */

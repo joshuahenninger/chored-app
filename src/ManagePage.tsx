@@ -4,7 +4,7 @@ import { Buddy } from './Buddy.tsx';
 import { Coins } from './Coins.tsx';
 import { ExtrasForm, GoalForm } from './ExtrasForms.tsx';
 import { Face, Icon, randomFace } from './Face.tsx';
-import { type Act, PersonForm, Question, Sheet, TroubleNote } from './forms.tsx';
+import { type Act, AskFirst, PersonForm, Question, Sheet, TroubleNote } from './forms.tsx';
 import { GoalCard } from './Fun.tsx';
 import type { Change } from './GroupPage.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
@@ -236,9 +236,9 @@ function Templates({ lead, people, change }: { lead: LeaderView; people: Person[
 				<Sheet title={text.templates.edit} onClose={() => setOpen(undefined)}>
 					<p className="quiet">{text.templates.editMeans}</p>
 					<TaskForm start={{ template: open }} lead={lead} people={people} submit={text.save} onSubmit={(details) => save('POST /templates/edit', { ...details, template: open.id })} />
-					<button className="plain" onClick={() => void save('POST /templates/remove', { template: open.id })}>
-						{text.templates.remove}
-					</button>
+					<AskFirst label={text.templates.remove} title={text.templates.removeTitle(open.title)} onYes={() => save('POST /templates/remove', { template: open.id })}>
+						<p>{text.templates.removeMeans}</p>
+					</AskFirst>
 				</Sheet>
 			)}
 		</>

@@ -80,6 +80,23 @@ export function Question({ title, yes, onYes, onClose, children }: QuestionProps
 	);
 }
 
+/** A button for something that is hard to take back. It asks first, and `children` says what will happen. */
+export function AskFirst({ label, title, onYes, children }: Omit<QuestionProps, 'yes' | 'onClose'> & { label: string }) {
+	const [isAsking, setIsAsking] = useState(false);
+	return (
+		<>
+			<button type="button" className="plain" onClick={() => setIsAsking(true)}>
+				{label}
+			</button>
+			{isAsking && (
+				<Question title={title} yes={label} onYes={onYes} onClose={() => setIsAsking(false)}>
+					{children}
+				</Question>
+			)}
+		</>
+	);
+}
+
 /** Asks for a name and a face, and for a role when `person` says there is one to choose. */
 export function PersonForm({ person, submit, onSubmit }: { person?: PersonDetails; submit: string; onSubmit: Act<PersonDetails> }) {
 	const [name, setName] = useState(person?.name ?? '');

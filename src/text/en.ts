@@ -467,6 +467,7 @@ export const en = {
 		runsOut: (date: Date) => `Finish by ${date.toLocaleString('en', { weekday: 'short', hour: 'numeric', minute: '2-digit' })}.`,
 		due: (date: Date) => `Due ${dayAndTime(date)}`,
 		wasDue: (date: Date) => `Was due ${dayAndTime(date)}`,
+		late: 'Overdue',
 		limit: (duration: string) => `${duration} to finish`,
 		whatIsLeft: "What's left to do? (optional)",
 		whoInstead: 'Who should do it?',

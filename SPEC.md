@@ -32,6 +32,7 @@ The board is the home screen. Everyone in the group sees the same one, and it up
 - **Up for grabs** lists unclaimed tasks, with golden ones first. Each shows its name, its reward, and when it's due.
 - **Mine** lists what this person claimed, and what they help someone else with.
 - **Being done** shows who is working on what.
+- A task that is past its due time says **Overdue** until someone does it. It still pays the same.
 - The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their PIN, notifications, the sound, the home screen steps, and the privacy page.
 
 A leader also sees **Needs you**, with tasks to check and tickets to hand over, and **Coming up**, with the next repeating tasks and when they show up.

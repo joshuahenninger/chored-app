@@ -723,6 +723,19 @@ legend {
 	background: var(--golden-line);
 }
 
+/* It stands out by being the opposite of its card, because red is for treats. */
+.late {
+	display: block;
+	width: fit-content;
+	margin: 0.1875rem 0;
+	padding: 0.0625rem 0.5rem;
+	border-radius: 1rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+	color: var(--card);
+	background: var(--ink);
+}
+
 .sticker {
 	position: absolute;
 	top: -0.625rem;

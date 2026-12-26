@@ -369,6 +369,8 @@ export const en = {
 		edit: 'Edit the repeating task',
 		editMeans: 'Changes apply the next time it shows up.',
 		remove: 'Stop repeating it',
+		removeTitle: (title: string) => `Stop repeating ${title}?`,
+		removeMeans: "It won't show up again, and you can't undo that. If one is on the board now, it stays there.",
 	},
 
 	history: {
@@ -475,6 +477,8 @@ export const en = {
 		add: 'Add a task',
 		edit: 'Edit the task',
 		remove: 'Delete the task',
+		removeTitle: (title: string) => `Delete ${title}?`,
+		removeMeans: "It leaves the board for everyone, and you can't undo that.",
 		name: 'Task',
 		again: 'Tasks you added before',
 		reward: 'Reward',

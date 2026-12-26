@@ -4,7 +4,7 @@ import { doersOf, sharesOf, worthOf } from '../shared/team.ts';
 import { Buddy } from './Buddy.tsx';
 import { Coins } from './Coins.tsx';
 import { Face, Icon } from './Face.tsx';
-import { Sheet, TroubleNote } from './forms.tsx';
+import { AskFirst, Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
 import type { Trouble } from './group.ts';
 import { Symbol } from './Symbol.tsx';
@@ -233,9 +233,9 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 						onSubmit={(task) => save('POST /tasks/edit', { ...task, task: open.task.id })}
 					/>
 					{open.task.state.is === 'open' && (
-						<button className="plain" onClick={() => void save('POST /tasks/remove', { task: open.task.id })}>
-							{text.task.remove}
-						</button>
+						<AskFirst label={text.task.remove} title={text.task.removeTitle(open.task.title)} onYes={() => save('POST /tasks/remove', { task: open.task.id })}>
+							<p>{text.task.removeMeans}</p>
+						</AskFirst>
 					)}
 				</Sheet>
 			)}

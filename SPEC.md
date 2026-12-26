@@ -44,6 +44,8 @@ A leader also sees **Needs you**, with tasks to check and tickets to hand over, 
 
 **More options** has a note, a due time, a time limit, who it's for, whether a team can do it, and whether a leader checks it.
 
+Deleting a task asks first, and so does stopping one that repeats.
+
 The group remembers the options of every task it has had, so nobody has to save one to use it again. A template is a task that repeats. It is made with the same form, so there is no separate one to learn.
 
 Members can suggest a task. A leader sets the reward and adds it.

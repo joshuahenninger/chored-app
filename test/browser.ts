@@ -511,6 +511,12 @@ try {
 	for (const day of ['Sun', 'Tue', 'Thu', 'Fri', 'Sat']) await laptop.getByRole('checkbox', { name: day }).uncheck({ force: true });
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 	await laptop.getByText('Mon and Wed, 12:00 AM').waitFor();
+	await row('Feed the cat');
+	await press(laptop, 'Stop repeating it');
+	const stopping = laptop.getByRole('dialog', { name: 'Stop repeating Feed the cat?' });
+	await shot(laptop, 'stopRepeating');
+	await stopping.getByRole('button', { name: 'Stop repeating it' }).click();
+	await titled(laptop, 'Nothing repeats yet');
 	await press(laptop, 'Back');
 	await row('Settings');
 	const download = laptop.waitForEvent('download');
@@ -592,6 +598,29 @@ try {
 	await titled(newPhone, 'Hi, Dad');
 	await laptop.reload();
 	await titled(laptop, 'Hi, Dad');
+
+	const lawn = (page: Page) => page.getByRole('listitem').filter({ hasText: 'Mow the lawn' });
+	await press(laptop, 'Add a task');
+	await laptop.getByLabel('Task', { exact: true }).fill('Mow the lawn');
+	await laptop.getByText('More options').click();
+	await laptop.getByLabel('Note').fill('All of it');
+	await press(laptop, 'Add');
+	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+	await lawn(icon).waitFor();
+
+	await lawn(laptop).getByRole('button', { name: 'Edit' }).click();
+	await laptop.getByLabel('Note').fill('Only the front');
+	await press(laptop, 'Delete the task');
+	const deleting = laptop.getByRole('dialog', { name: 'Delete Mow the lawn?' });
+	await shot(laptop, 'delete');
+	await deleting.getByRole('button', { name: 'Close' }).click();
+	await deleting.waitFor({ state: 'detached' });
+	assert.equal(await laptop.getByLabel('Note').inputValue(), 'Only the front', 'someone who changes their mind is back where they were');
+	assert.equal(await lawn(icon).count(), 1);
+	await press(laptop, 'Delete the task');
+	await deleting.getByRole('button', { name: 'Delete the task' }).click();
+	await laptop.getByRole('dialog').first().waitFor({ state: 'detached' });
+	await lawn(icon).waitFor({ state: 'detached' });
 
 	const old = { is: 'person', you: { id: 'x', name: 'Dad', face: '0🦊', role: 'leader', hasPin: false }, isShared: false, people: [], devices: [] };
 	await newPhone.context().route('https://*.workers.dev/**', (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' }, json: old }));

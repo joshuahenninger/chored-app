@@ -1,5 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import type { FunView, Goal, Person } from '../shared/api.ts';
+import { Buddy } from './Buddy.tsx';
 import { Coin, Coins, CurrencyContext } from './Coins.tsx';
 import { Face, Icon } from './Face.tsx';
 import { isMuted, playCoins, setMuted } from './sound.ts';
@@ -9,6 +10,8 @@ import { en as text } from './text/en.ts';
 const MOST_FALLING = 150;
 /** The slowest a coin falls, in seconds. */
 const SLOWEST = 2.4;
+/** How many people fit on the podium. */
+const PODIUM = 3;
 
 interface Party {
 	id: number;
@@ -60,7 +63,11 @@ export function Celebration({ person, coins, goal }: { person: string; coins: nu
 
 	return (
 		<div className="party">
-			<p role="status">{party?.says}</p>
+			{/* The status stays on the page, because a screen reader only announces words that appear in one it already knows. */}
+			<div className={party && 'win'} onClick={() => setParty(undefined)}>
+				{party && <Buddy mood="cheer" size="9rem" hasBody />}
+				<p role="status">{party?.says}</p>
+			</div>
 			{party && (
 				<div key={party.id} aria-hidden="true">
 					{Array.from({ length: party.falling }, (_, index) => (
@@ -78,13 +85,15 @@ export function SoundSwitch() {
 	const [muted, setIsMuted] = useState(isMuted);
 	return (
 		<button
-			className="plain"
+			className="option"
 			onClick={() => {
 				setMuted(!muted);
 				setIsMuted(!muted);
 			}}
 		>
+			<Icon icon={muted ? '🔕' : '🔔'} />
 			{muted ? text.fun.unmute : text.fun.mute}
+			<span className={muted ? 'switch' : 'switch on'} />
 		</button>
 	);
 }
@@ -92,36 +101,54 @@ export function SoundSwitch() {
 export function GoalCard({ goal }: { goal: Goal }) {
 	return (
 		<section className="goal">
-			<Icon icon={goal.icon ?? '🎯'} />
-			<div>
-				<h2>{goal.title}</h2>
+			<h2>{goal.title}</h2>
+			<div className="race">
 				<progress max={goal.amount} value={goal.earned} aria-label={text.fun.goal} />
-				<small>{goal.isReached ? text.fun.done : text.fun.soFar(goal.earned, goal.amount)}</small>
+				<span className="runner" style={{ left: `${Math.min(1, goal.earned / goal.amount) * 100}%` }}>
+					<Buddy mood={goal.isReached ? 'cheer' : 'smile'} size="1.875rem" />
+				</span>
+				<Icon icon={goal.icon ?? '🎯'} />
 			</div>
+			<small>{goal.isReached ? text.fun.done : text.fun.soFar(goal.earned, goal.amount)}</small>
 		</section>
 	);
 }
 
+/** The three who earned the most stand on a podium, and everyone else is under it. */
 export function Leaderboard({ leaderboard, people }: { leaderboard: NonNullable<FunView['leaderboard']>; people: Person[] }) {
+	const ranked = leaderboard.flatMap(({ person, earned }) => {
+		const who = people.find(({ id }) => id === person);
+		return who ? [{ ...who, earned }] : [];
+	});
+	const others = ranked.slice(PODIUM);
 	return (
 		<section>
 			<h2>{text.fun.leaderboard}</h2>
-			<ol className="list">
-				{leaderboard.map(({ person, earned }) => {
-					const who = people.find(({ id }) => id === person);
-					return (
-						who && (
-							<li key={person}>
-								<Face face={who.face} size={40} />
-								<div>
-									<strong>{who.name}</strong>
-								</div>
-								<Coins amount={earned} />
-							</li>
-						)
-					);
-				})}
+			<ol className="podium">
+				{ranked.slice(0, PODIUM).map(({ id, name, face, earned }, place) => (
+					<li key={id}>
+						{place === 0 && earned > 0 && <span aria-hidden="true">👑</span>}
+						<Face face={face} size={48} />
+						<strong>{name}</strong>
+						<div>
+							<Coins amount={earned} />
+						</div>
+					</li>
+				))}
 			</ol>
+			{others.length > 0 && (
+				<ol className="list" start={PODIUM + 1}>
+					{others.map(({ id, name, face, earned }) => (
+						<li key={id}>
+							<Face face={face} size={40} />
+							<div>
+								<strong>{name}</strong>
+							</div>
+							<Coins amount={earned} />
+						</li>
+					))}
+				</ol>
+			)}
 		</section>
 	);
 }

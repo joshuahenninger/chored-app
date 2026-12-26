@@ -36,7 +36,8 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
 	const heading = useId();
 	useEffect(() => dialog.current?.showModal(), []);
 	return (
-		<dialog ref={dialog} aria-labelledby={heading} onClose={onClose}>
+		// React also tells a sheet when one that was opened from it closes.
+		<dialog ref={dialog} aria-labelledby={heading} onClose={(event) => event.target === event.currentTarget && onClose()}>
 			<div className="row">
 				<h2 id={heading}>{title}</h2>
 				<button type="button" className="plain" onClick={() => dialog.current?.close()}>

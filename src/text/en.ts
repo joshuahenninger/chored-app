@@ -62,7 +62,7 @@ export const en = {
 	},
 
 	homeScreen: {
-		title: '📲 Put Chored on your home screen',
+		title: 'Put Chored on your home screen',
 		menu: "Open your browser's menu and choose Install or Add to Home screen.",
 		apple: [
 			'Copy your link with the button below.',
@@ -235,8 +235,9 @@ export const en = {
 
 	home: {
 		hello: (name: string) => `Hi, ${name}`,
+		you: 'You and this device',
 		onTheWay: (amount: number) => `${amount.toLocaleString('en')} more on the way`,
-		streak: (days: number) => `🔥 ${days} days in a row`,
+		streak: (days: number) => `${days} days in a row`,
 		board: 'Board',
 		store: 'Store',
 		group: 'Group',
@@ -301,8 +302,8 @@ export const en = {
 	fun: {
 		got: (coins: string) => `You got ${coins}!`,
 		reached: (goal: string) => `You all did it! ${goal}`,
-		mute: '🔔 Sound is on',
-		unmute: '🔕 Sound is off',
+		mute: 'Sound is on',
+		unmute: 'Sound is off',
 		goal: 'Group goal',
 		soFar: (earned: number, amount: number) => `${earned.toLocaleString('en')} of ${amount.toLocaleString('en')}, earned together`,
 		done: 'You all did it!',
@@ -380,13 +381,17 @@ export const en = {
 		needsYou: 'Needs you',
 		mine: 'Mine',
 		open: 'Up for grabs',
-		nothingOpen: 'Nothing right now.',
+		nothingOpen: 'Nothing else right now.',
+		allDone: 'All done!',
+		goPlay: 'Nothing left to grab. Go play!',
+		allClear: 'All clear!',
+		addSome: 'Nothing on the board. Add a task when something needs doing.',
 		suggested: 'Your ideas',
 		beingDone: 'Being done',
 		comingUp: 'Coming up',
 		showsUp: (date: Date) => `Shows up ${dayAndTime(date)}`,
 
-		golden: '✨ Golden: pays double',
+		golden: 'Golden task: pays double',
 		claim: 'Claim',
 		edit: 'Edit',
 		done: 'Done',

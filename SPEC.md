@@ -30,7 +30,7 @@ The board is the home screen. Everyone in the group sees the same one, and it up
 - **Up for grabs** lists unclaimed tasks, with golden ones first. Each shows its name, its reward, and when it's due.
 - **Mine** lists what this person claimed.
 - **Being done** shows who is working on what.
-- The person's coins and streak are at the top, and the group goal is under them.
+- The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their PIN, the sound, the home screen steps, and the privacy page.
 
 A leader also sees **Needs you**, with tasks to check and tickets to hand over, and **Coming up**, with the next repeating tasks and when they show up.
 
@@ -106,7 +106,7 @@ Version 1 has all of these. A leader can turn each extra off.
 - **Bonus tasks.** Once a day at most, a random unclaimed task turns golden and pays double, at a random time between 9:00 and 17:00. A leader can also make one golden. It stays golden until it is paid.
 - **Group goal.** A leader names a shared reward and an amount. Every coin anyone earns from a task counts toward it from the moment it is set, and nobody's own coins are spent. Coins that a leader gives don't count.
 - **Streaks.** A day counts when a person finishes at least one task. It counts for the day they selected **Done**, so a slow check never breaks a streak. One missed day is forgiven, and then the next seven days have to go by before another one is. A task that is sent back stops counting.
-- **Leaderboard.** Coins earned from tasks this week, starting over on Sunday. It ranks earnings and not balances, so spending never lowers anyone's place. It starts off, because the youngest usually loses at home.
+- **Leaderboard.** Coins earned from tasks this week, starting over on Sunday. It ranks earnings and not balances, so spending never lowers anyone's place. The top three stand on a podium. It starts off, because the youngest usually loses at home.
 
 ## People and devices
 
@@ -138,6 +138,13 @@ Setting up again on the same account keeps the data and makes a new leader key. 
 
 - The permission covers every Worker in the account while it lasts. Someone who already uses Cloudflare should make a separate account for Chored.
 - Cloudflare requires a verified domain before anyone outside our own account can approve the app.
+
+## Look
+
+- Chored is a game first. It has chunky buttons that sink when pressed, round letters, and as few words as possible.
+- Blue is for anything someone can use, yellow is for coins, and red is only for treats, such as the sticker on a golden task.
+- A coin character stands in for the "o" in the name. It winks on the icon, cheers when coins land, runs along the group goal, hops while something loads, and naps when the board is empty. It never carries news that the words next to it don't.
+- A group's own coin replaces the one with a C in every amount, and never replaces the character.
 
 ## Home screen
 

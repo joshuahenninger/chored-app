@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { Person } from '../shared/api.ts';
 import { leaveToApprove } from './cloudflare.ts';
+import { Buddy } from './Buddy.tsx';
 import { Face, GroupContext } from './Face.tsx';
+import { Frame } from './Frame.tsx';
 import { GroupPage } from './GroupPage.tsx';
 import { savedGroup } from './group.ts';
 import { isInstalled } from './installed.ts';
@@ -10,23 +12,15 @@ import { dropInvite, join, openInvite, type Problem, type Screen, type Show } fr
 import { en as text } from './text/en.ts';
 
 export function App({ screen, show }: { screen: Screen; show: Show }) {
+	if (screen.is === 'group') return <GroupPage group={screen.group} view={screen.view} show={show} />;
 	return (
-		<main>
-			<header>
-				<h1>Chored</h1>
-				{screen.is === 'explain' && <p>{text.tagline}</p>}
-			</header>
+		<Frame {...(screen.is === 'explain' ? { tagline: text.tagline } : {})} isPrivacy={screen.is === 'privacy'}>
 			<Body screen={screen} show={show} />
-			{screen.is !== 'privacy' && (
-				<footer>
-					<a href="#privacy">{text.privacy.title}</a>
-				</footer>
-			)}
-		</main>
+		</Frame>
 	);
 }
 
-function Body({ screen, show }: { screen: Screen; show: Show }) {
+function Body({ screen, show }: { screen: Exclude<Screen, { is: 'group' }>; show: Show }) {
 	switch (screen.is) {
 		case 'explain':
 			return <Explain problem={screen.problem} isUpdate={screen.isUpdate ?? false} show={show} />;
@@ -34,7 +28,8 @@ function Body({ screen, show }: { screen: Screen; show: Show }) {
 			return <Privacy />;
 		case 'working':
 			return (
-				<section role="status">
+				<section role="status" className="working">
+					<Buddy mood="smile" size="8rem" hasBody />
 					<p>{text.working[screen.on]}</p>
 				</section>
 			);
@@ -79,8 +74,6 @@ function Body({ screen, show }: { screen: Screen; show: Show }) {
 			);
 		case 'join':
 			return <Join invite={screen.invite} person={screen.person} show={show} />;
-		case 'group':
-			return <GroupPage group={screen.group} view={screen.view} show={show} />;
 	}
 }
 

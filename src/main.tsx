@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { type Screen, start } from './setup.ts';
+import '@fontsource-variable/fredoka/wght.css';
 import './styles.css';
 
 const element = document.getElementById('root');

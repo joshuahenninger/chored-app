@@ -14,6 +14,7 @@ export default defineConfig(({ mode, command }) => {
 		"default-src 'none'",
 		"script-src 'self'",
 		"style-src 'self'",
+		"font-src 'self'",
 		"manifest-src 'self'",
 		"img-src 'self' https://*.workers.dev",
 		`connect-src 'self' ${VITE_INSTALLER} https://dash.cloudflare.com https://cloudflare-dns.com https://*.workers.dev wss://*.workers.dev`,
@@ -22,6 +23,8 @@ export default defineConfig(({ mode, command }) => {
 	].join('; ');
 
 	return {
+		// The policy doesn't allow a font inside the stylesheet, where Vite puts small files.
+		build: { assetsInlineLimit: 0 },
 		plugins: [
 			react(),
 			command === 'build' && {

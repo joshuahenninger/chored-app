@@ -5,8 +5,8 @@
 	"description": "Claim tasks, earn coins, and spend them in a store your group stocks.",
 	"start_url": "/",
 	"display": "standalone",
-	"background_color": "#fff8ec",
-	"theme_color": "#fff8ec",
+	"background_color": "#dcecff",
+	"theme_color": "#1668d6",
 	"icons": [
 		{
 			"src": "/icon-192.png",

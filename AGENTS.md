@@ -6,6 +6,8 @@
   - `setup.ts` decides which screen to show, and carries a setup or an invite through. `cloudflare.ts` signs in to Cloudflare. `group.ts` talks to the group's Worker, and `invite.ts` makes and reads invite links.
   - `live.ts` keeps the page up to date while it is open.
   - `App.tsx` has the screens before someone is in a group, and `GroupPage.tsx` has the ones after. `Board.tsx` is the home screen, `StorePage.tsx` has the store and a person's tickets, `HistoryPage.tsx` has what happened, `Fun.tsx` has the celebration and the other extras, and `ManagePage.tsx` is the leaders' **Group** tab.
+  - `Frame.tsx` is the header and footer around every screen that has no tabs. `Buddy.tsx` draws the coin character, and `Symbol.tsx` draws the line icons.
+  - `styles.css` starts with the colors. Blue is for anything someone can use, yellow is for coins, and red is only for treats. Every color has a dark version.
   - `installed.ts` works out how this browser can put Chored on a home screen, and `HomeScreen.tsx` shows it.
   - `Face.tsx` shows pictures, and `Picker.tsx` chooses them. A picture is an emoji, or `pic:` and the id of a photo.
   - `text/emoji.ts` has the common emoji, the words that find them, and the search. `text/allEmoji.ts` has every emoji by category. `node tools/emoji.ts` writes it, so never edit it by hand. When a word finds nothing, add it to a common emoji. `text/en.ts` has every other word the screens show. Never put text in a screen.

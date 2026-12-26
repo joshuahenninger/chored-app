@@ -3,8 +3,9 @@ import { ABILITY, type GroupView, type Person, type PersonView } from '../shared
 import { Board } from './Board.tsx';
 import { leaveToApprove } from './cloudflare.ts';
 import { Coins, CurrencyContext } from './Coins.tsx';
-import { Face, GroupContext } from './Face.tsx';
+import { Face, GroupContext, Icon } from './Face.tsx';
 import { PersonForm, PinForm, Sheet, TroubleNote } from './forms.tsx';
+import { Frame } from './Frame.tsx';
 import { Celebration, GoalCard, Leaderboard, SoundSwitch } from './Fun.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
 import { HistoryPage } from './HistoryPage.tsx';
@@ -14,6 +15,7 @@ import { follow } from './live.ts';
 import { ManagePage, SetPin } from './ManagePage.tsx';
 import { StorePage } from './StorePage.tsx';
 import { connect, lose, refreshFor, type Show } from './setup.ts';
+import { Symbol } from './Symbol.tsx';
 import { en as text } from './text/en.ts';
 
 /** How long a shared device waits, with nobody touching it, before it goes back to the faces. */
@@ -55,8 +57,16 @@ export function GroupPage({ group, view: first, show }: { group: SavedGroup; vie
 
 	return (
 		<GroupContext value={group}>
-			{view.is === 'setup' && <Claim group={group} leaders={view.leaders} show={show} />}
-			{view.is === 'faces' && <Faces people={view.people} change={change} />}
+			{view.is === 'setup' && (
+				<Frame>
+					<Claim group={group} leaders={view.leaders} show={show} />
+				</Frame>
+			)}
+			{view.is === 'faces' && (
+				<Frame>
+					<Faces people={view.people} change={change} />
+				</Frame>
+			)}
 			{view.is === 'person' && <Home view={view} version={view.version} canUpdate={view.ability < ABILITY} group={group} change={change} />}
 		</GroupContext>
 	);
@@ -137,7 +147,7 @@ function Faces({ people, change }: { people: Person[]; change: Change }) {
 function Home({ view, version, canUpdate, group, change }: { view: PersonView; version: number; canUpdate: boolean; group: SavedGroup; change: Change }) {
 	const { you, isShared, tasks, coins, fun, lead } = view;
 	const [tab, setTab] = useState<'board' | 'store' | 'history' | 'group'>('board');
-	const [isSettingPin, setIsSettingPin] = useState(false);
+	const [isShowingYou, setIsShowingYou] = useState(false);
 
 	useEffect(() => {
 		if (!isShared) return;
@@ -161,68 +171,113 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 	return (
 		<CurrencyContext value={fun.currency}>
 			{fun.celebrates && <Celebration key={you.id} person={you.id} coins={coins} goal={fun.goal} />}
-			<section className="you">
-				<Face face={you.face} size={72} />
-				<div>
-					<h2>{text.home.hello(you.name)}</h2>
-					<p>
-						<Coins amount={coins} /> {onTheWay > 0 && <small>{text.home.onTheWay(onTheWay)}</small>}
-					</p>
-					{fun.streak !== null && fun.streak > 1 && <p>{text.home.streak(fun.streak)}</p>}
+			<header className="band">
+				<div className="you">
+					<button className="me" aria-label={text.home.you} onClick={() => setIsShowingYou(true)}>
+						<Face face={you.face} size={52} />
+						<Symbol is="menu" />
+					</button>
+					<div>
+						<h1>{text.home.hello(you.name)}</h1>
+						{fun.streak !== null && fun.streak > 1 && (
+							<p className="streak">
+								<span aria-hidden="true">🔥 {fun.streak}</span>
+								<span className="spoken">{text.home.streak(fun.streak)}</span>
+							</p>
+						)}
+						{onTheWay > 0 && <p>{text.home.onTheWay(onTheWay)}</p>}
+					</div>
+					<div className="purse">
+						<Coins amount={coins} />
+					</div>
 				</div>
-				{isShared && <button onClick={() => void change('POST /leave')}>{text.home.done}</button>}
-				{!isShared && !lead && (
-					<button className="small" onClick={() => setIsSettingPin(true)}>
-						{you.hasPin ? text.pin.change : text.pin.set}
+				{isShared && (
+					<button className="small" onClick={() => void change('POST /leave')}>
+						{text.home.done}
 					</button>
 				)}
-			</section>
+			</header>
 
-			{lead && canUpdate && (
-				<section>
-					<h2>{text.update.title}</h2>
-					<p>{text.update.what}</p>
-					<button onClick={() => void leaveToApprove(true)}>{text.outdated.update}</button>
-				</section>
-			)}
+			<main className="home">
+				{lead && canUpdate && (
+					<section>
+						<h2>{text.update.title}</h2>
+						<p>{text.update.what}</p>
+						<button onClick={() => void leaveToApprove(true)}>{text.outdated.update}</button>
+					</section>
+				)}
+				{tab === 'store' && <StorePage view={view} change={change} />}
+				{tab === 'history' && <HistoryPage key={you.id} group={group} version={version} />}
+				{tab === 'group' && lead && <ManagePage view={view} lead={lead} group={group} change={change} />}
+				{(tab === 'board' || (tab === 'group' && !lead)) && (
+					<>
+						{fun.goal && <GoalCard goal={fun.goal} />}
+						<Board view={view} change={change} />
+						{fun.leaderboard && <Leaderboard leaderboard={fun.leaderboard} people={view.people} />}
+					</>
+				)}
+			</main>
 
 			<nav>
 				{(['board', 'store', 'history', 'group'] as const).map(
 					(name) =>
 						(name !== 'group' || lead) && (
-							<button key={name} aria-current={tab === name} onClick={() => setTab(name)}>
+							<button
+								key={name}
+								aria-current={tab === name}
+								onClick={() => {
+									setTab(name);
+									scrollTo(0, 0);
+								}}
+							>
+								<Symbol is={name} />
 								{text.home[name]}
 							</button>
 						),
 				)}
 			</nav>
 
-			{tab === 'store' && <StorePage view={view} change={change} />}
-			{tab === 'history' && <HistoryPage key={you.id} group={group} version={version} />}
-			{tab === 'group' && lead && <ManagePage view={view} lead={lead} group={group} change={change} />}
-			{(tab === 'board' || (tab === 'group' && !lead)) && (
-				<>
-					{fun.goal && <GoalCard goal={fun.goal} />}
-					<Board view={view} change={change} />
-					{fun.leaderboard && <Leaderboard leaderboard={fun.leaderboard} people={view.people} />}
-				</>
+			{isShowingYou && <You view={view} group={group} change={change} onClose={() => setIsShowingYou(false)} />}
+		</CurrencyContext>
+	);
+}
+
+/** What a person can change about themselves and the device they are holding. */
+function You({ view, group, change, onClose }: { view: PersonView; group: SavedGroup; change: Change; onClose: () => void }) {
+	const { you, isShared, fun } = view;
+	const [isSettingPin, setIsSettingPin] = useState(false);
+
+	if (isSettingPin) {
+		return (
+			<Sheet key="pin" title={text.pin.title(you.name)} onClose={onClose}>
+				<SetPin
+					person={you}
+					isOwnDevice
+					save={async (route, input) => {
+						const trouble = await change(route, input);
+						if (!trouble) onClose();
+						return trouble;
+					}}
+				/>
+			</Sheet>
+		);
+	}
+	return (
+		<Sheet key="you" title={you.name} onClose={onClose}>
+			{!isShared && (
+				<button className="option" onClick={() => setIsSettingPin(true)}>
+					<Icon icon="🔒" />
+					{you.hasPin ? text.pin.change : text.pin.set}
+					<Symbol is="next" />
+				</button>
 			)}
 			{fun.celebrates && <SoundSwitch />}
 			{!isShared && <HomeScreen group={group} />}
-
-			{isSettingPin && (
-				<Sheet title={text.pin.title(you.name)} onClose={() => setIsSettingPin(false)}>
-					<SetPin
-						person={you}
-						isOwnDevice
-						save={async (route, input) => {
-							const trouble = await change(route, input);
-							if (!trouble) setIsSettingPin(false);
-							return trouble;
-						}}
-					/>
-				</Sheet>
-			)}
-		</CurrencyContext>
+			<a className="option" href="#privacy">
+				<Icon icon="🛡️" />
+				{text.privacy.title}
+				<Symbol is="next" />
+			</a>
+		</Sheet>
 	);
 }

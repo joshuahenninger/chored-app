@@ -10,9 +10,10 @@ export function Coin() {
 	const { icon } = useContext(CurrencyContext);
 	if (icon) return <Icon icon={icon} />;
 	return (
-		<svg viewBox="0 0 24 24" width="1.25em" height="1.25em" aria-hidden="true">
-			<circle cx={12} cy={12} r={10.5} fill="#ffc94d" stroke="#b97a00" strokeWidth={2} />
-			<path d="M8 12.5l3 3 5.5-6.5" fill="none" stroke="#b97a00" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+		<svg viewBox="2 0 76 83" width="1.25em" height="1.35em" aria-hidden="true">
+			<circle cx={40} cy={46} r={36} fill="#cf8508" />
+			<circle cx={40} cy={38} r={36} fill="#ffc53d" />
+			<path d="M51 26.500A16 16 0 1 0 51 49.500" fill="none" stroke="#9c5f00" strokeWidth={10.5} strokeLinecap="round" />
 		</svg>
 	);
 }

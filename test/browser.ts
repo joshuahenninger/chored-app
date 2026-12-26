@@ -146,6 +146,7 @@ try {
 		return canvas.toDataURL('image/png').split(',')[1] ?? '';
 	});
 	const pickPhoto = (page: Page, name: string, data: string) => page.locator('input[type=file]').setInputFiles({ name, mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
+	await laptop.evaluate(() => document.fonts.ready.then(() => undefined));
 	const button = await laptop.getByText('Use a photo').boundingBox();
 	assert.ok(button);
 	const middle = [button.x + button.width / 2, button.y + button.height / 2] as const;
@@ -200,6 +201,8 @@ try {
 
 
 	await press(laptop, 'Board');
+	await titled(laptop, 'All clear!');
+	await shot(laptop, 'empty');
 	await press(laptop, 'Add a task');
 	await laptop.getByLabel('Task', { exact: true }).fill('Dishes');
 	await laptop.getByRole('button', { name: 'Change the picture' }).getByText('🍽️').waitFor();
@@ -318,9 +321,13 @@ try {
 	await phone.getByText('16 stars', { exact: true }).first().waitFor();
 	await titled(phone, 'Earned this week');
 	await shot(phone, 'goal');
-	await press(phone, '🔔 Sound is on');
+	await press(phone, 'You and this device');
+	await shot(phone, 'you');
+	await press(phone, 'Sound is on');
 	await phone.reload();
+	await press(phone, 'You and this device');
 	await phone.getByText('Sound is off').waitFor();
+	await press(phone, 'Close');
 	assert.equal(await phone.getByRole('status').filter({ hasText: 'You' }).count(), 0, 'coins that were already celebrated stay quiet');
 	await press(laptop, 'Group');
 
@@ -363,11 +370,13 @@ try {
 	assert.equal(await laptop.getByRole('button', { name: 'Disconnect' }).count(), devicesBefore, 'an update keeps the same device');
 
 	await phone.evaluate(() => Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' }));
-	await phone.getByRole('button', { name: 'Put Chored on your home screen' }).click();
+	await press(phone, 'You and this device');
+	await press(phone, 'Put Chored on your home screen');
 	await press(phone, 'Copy my link');
 	await phone.getByRole('button', { name: 'Copied' }).waitFor();
 	const ownLink = await phone.evaluate(() => navigator.clipboard.readText());
 	await shot(phone, 'homescreen');
+	await phone.getByRole('button', { name: 'Close' }).last().click();
 	await press(phone, 'Close');
 	const icon = await newDevice();
 	await icon.getByLabel('Paste your invite link').fill('nonsense');
@@ -377,6 +386,7 @@ try {
 	await press(icon, 'Join');
 	await press(icon, "Yes, I'm Sam");
 	await titled(icon, 'Hi, Sam');
+	await press(icon, 'You and this device');
 	await icon.getByRole('link', { name: 'Privacy' }).click();
 	await titled(icon, 'Who has your data');
 	await shot(icon, 'privacy');

@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { Icon } from './Face.tsx';
 import { Sheet, TroubleNote } from './forms.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
 import { install, isInstalled, waysToInstall } from './installed.ts';
 import { inviteLink } from './invite.ts';
+import { Symbol } from './Symbol.tsx';
 import { en as text } from './text/en.ts';
 
 /** Offers to put Chored on the home screen, in whatever way this browser can. */
@@ -27,8 +29,10 @@ export function HomeScreen({ group }: { group: SavedGroup }) {
 
 	return (
 		<>
-			<button className="plain" onClick={start}>
+			<button className="option" onClick={start}>
+				<Icon icon="📲" />
 				{text.homeScreen.title}
+				<Symbol is="next" />
 			</button>
 			{way && (
 				<Sheet title={text.homeScreen.title} onClose={() => setWay(undefined)}>

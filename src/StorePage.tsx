@@ -6,6 +6,7 @@ import { type Act, Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
 import type { Trouble } from './group.ts';
 import { IconField } from './Picker.tsx';
+import { Symbol } from './Symbol.tsx';
 import { suggestEmoji } from './text/emoji.ts';
 import { en as text } from './text/en.ts';
 
@@ -44,7 +45,7 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 		<>
 			<TroubleNote trouble={trouble} />
 			{tickets.length > 0 && (
-				<section>
+				<section className="cards">
 					<h2>{text.store.tickets}</h2>
 					<ul className="list">
 						{tickets.map(({ id, title, icon, note, isAsked, wasDeclined }) => (
@@ -73,8 +74,15 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 				</section>
 			)}
 
-			<section>
-				<h2>{text.store.title}</h2>
+			<section className="cards">
+				<div className="row">
+					<h2>{text.store.title}</h2>
+					{lead && (
+						<button className="small" onClick={() => setOpen({})}>
+							{text.store.add}
+						</button>
+					)}
+				</div>
 				{store.length === 0 && <p className="quiet">{lead ? text.store.emptyLeader : text.store.empty}</p>}
 				<ul className="list">
 					{store.map((item) => {
@@ -100,8 +108,8 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 										{text.store.buy}
 									</button>
 									{lead && (
-										<button className="small" onClick={() => setOpen({ item })}>
-											{text.people.edit}
+										<button className="tool" aria-label={text.people.edit} onClick={() => setOpen({ item })}>
+											<Symbol is="edit" />
 										</button>
 									)}
 								</div>
@@ -109,7 +117,6 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 						);
 					})}
 				</ul>
-				{lead && <button onClick={() => setOpen({})}>{text.store.add}</button>}
 			</section>
 
 			{open && (

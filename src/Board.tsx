@@ -1,10 +1,12 @@
 import { type ReactNode, useState } from 'react';
 import type { Person, PersonView, Task } from '../shared/api.ts';
+import { Buddy } from './Buddy.tsx';
 import { Coins } from './Coins.tsx';
 import { Face, Icon } from './Face.tsx';
 import { Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
 import type { Trouble } from './group.ts';
+import { Symbol } from './Symbol.tsx';
 import { NoteForm, SuggestForm, TaskForm } from './TaskForm.tsx';
 import { en as text } from './text/en.ts';
 
@@ -53,6 +55,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 	const suggested = tasks.filter(({ state }) => !lead && state.is === 'suggested');
 	const mine = tasks.filter(({ state }) => (state.is === 'claimed' || (state.is === 'done' && !lead)) && state.by === you.id);
 	const open_ = tasks.filter(({ state }) => state.is === 'open');
+	const isQuiet = open_.length + mine.length + needsYou.length + asked.length === 0;
 	const beingDone = tasks.filter(({ state }) => (state.is === 'claimed' || (state.is === 'done' && !lead)) && state.by !== you.id);
 
 	return (
@@ -114,21 +117,36 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 				)}
 			</Section>
 
-			<section>
-				<h2>{text.board.open}</h2>
-				{open_.length === 0 && <p className="quiet">{text.board.nothingOpen}</p>}
+			<section className="cards">
+				<div className="row">
+					<h2>{text.board.open}</h2>
+					<button className="small" onClick={() => setOpen({ is: 'add' })}>
+						{lead ? text.task.add : text.task.suggest}
+					</button>
+				</div>
+				{open_.length === 0 && !isQuiet && <p className="quiet">{text.board.nothingOpen}</p>}
+				{isQuiet && (
+					<div className="nothing">
+						<Buddy mood="asleep" size="9rem" hasBody />
+						<h3>{lead ? text.board.allClear : text.board.allDone}</h3>
+						<p>{lead ? text.board.addSome : text.board.goPlay}</p>
+					</div>
+				)}
 				<ul className="list">
 					{open_.map((task) =>
 						card(
 							task,
 							<>
 								{(!task.reserved || task.reserved === you.id) && button(text.board.claim, () => void act('POST /tasks/claim', { task: task.id }), 'small go')}
-								{lead && button(text.board.edit, () => setOpen({ is: 'edit', task }))}
+								{lead && (
+									<button className="tool" aria-label={text.board.edit} onClick={() => setOpen({ is: 'edit', task })}>
+										<Symbol is="edit" />
+									</button>
+								)}
 							</>,
 						),
 					)}
 				</ul>
-				<button onClick={() => setOpen({ is: 'add' })}>{lead ? text.task.add : text.task.suggest}</button>
 			</section>
 
 			<Section title={text.board.suggested} count={suggested.length}>
@@ -201,7 +219,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 function Section({ title, count, children }: { title: string; count: number; children: ReactNode }) {
 	if (count === 0) return null;
 	return (
-		<section>
+		<section className="cards">
 			<h2>{title}</h2>
 			<ul className="list">{children}</ul>
 		</section>
@@ -217,6 +235,11 @@ function TaskCard({ task, status, reservedFor, children }: { task: Task; status:
 	].filter(Boolean);
 	return (
 		<li className={task.golden ? 'golden' : undefined}>
+			{task.golden && (
+				<span aria-hidden="true" className="sticker">
+					x2
+				</span>
+			)}
 			<Icon icon={task.icon} />
 			<div>
 				<strong>{task.title}</strong>

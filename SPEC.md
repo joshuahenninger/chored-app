@@ -187,6 +187,8 @@ A phone can buzz while Chored is closed. Each device has its own switch behind t
 - Everyone can sign out, on any device, so that another member or leader can sign in. On a device that isn't their own, that goes right back to the faces.
 - Someone can also sign out on their own device, to let others use it for a while. It stays in the group and works like a shared device until they are back, and their PIN makes it theirs again. Signing out asks them to choose a PIN first if they have none. Their notifications still come to it, but whoever borrows it can't change anything about the device.
 - People choose their own PIN on their own device. A leader can set or remove anyone's PIN from any device. Members can't choose one on a shared device, because anyone could tap a face that has no PIN and lock its owner out.
+- Changing or removing a PIN takes the PIN of whoever does it, so nobody can do it from a device that someone else left open. People enter their current PIN to change their own, and leaders enter their own PIN to change someone else's. A leader without a PIN has to choose one first. Wrong guesses here count together with the ones on the faces screen.
+- Someone who forgets their PIN asks a leader to change it. When a group's only leader forgets theirs, setting up again removes it.
 - A leader can disconnect a device.
 - A leader can remove a person, but not themselves. That disconnects the person's devices, and any task they have goes back to the board unpaid. A task they had with others stays with the others. Their coin entries stay on record.
 - A leader can make another person a leader. A group always has at least one.
@@ -206,7 +208,7 @@ A phone can buzz while Chored is closed. Each device has its own switch behind t
 
 The leader key works once. The leader uses it to say who they are, and their device gets its own secret.
 
-Setting up again on the same account keeps the data and makes a new leader key. This is how a leader who lost a device gets back in. Every other device stays connected, so the leader should disconnect the lost one.
+Setting up again on the same account keeps the data and makes a new leader key. This is how a leader who lost a device or forgot their PIN gets back in, and it removes the PIN they had. Every other device stays connected, so the leader should disconnect the lost one. An update keeps the PIN, and the device stays connected as it was.
 
 - The permission covers every Worker in the account while it lasts. Someone who already uses Cloudflare should make a separate account for Chored.
 - Cloudflare requires a verified domain before anyone outside our own account can approve the app.

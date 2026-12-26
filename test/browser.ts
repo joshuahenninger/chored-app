@@ -11,7 +11,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 
 /** What the group says it can do, when the test pretends that it is an older one. */
 let pretendAbility: number | undefined;
-const aged = (text: string) => (pretendAbility ? text.replace(/"ability":\d+/, `"ability":${pretendAbility}`).replace(/"push":(null|"[^"]*"),/, '').replace('"hasTeamwork":true,', '').replace('"canSignOut":true,', '').replace('"hasEqualTeams":true,', '') : text);
+const aged = (text: string) => (pretendAbility ? text.replace(/"ability":\d+/, `"ability":${pretendAbility}`).replace(/"push":(null|"[^"]*"),/, '').replace('"hasTeamwork":true,', '').replace('"canSignOut":true,', '').replace('"hasEqualTeams":true,', '').replace('"guardsPins":true,', '') : text);
 let addressExists = false;
 let approve = true;
 let challenge = '';
@@ -230,9 +230,26 @@ try {
 
 	await laptop.goBack();
 	await titled(laptop, 'People');
-	await row('Dad');
+	await row('Sam');
 	await press(laptop, 'Set a PIN');
+	await titled(laptop, 'Choose your own PIN first');
+	await shot(laptop, 'ownPinFirst');
+	await laptop.getByLabel('New 4-digit PIN').pressSequentially('8642');
+	await titled(laptop, 'PIN for Sam');
+	await shot(laptop, 'pinForSam');
+	await press(laptop, 'Close');
+	await press(laptop, 'Back');
+	await row('Dad');
+	await press(laptop, 'Change the PIN');
+	await laptop.getByLabel('Your PIN now').pressSequentially('0000');
 	await laptop.getByLabel('New 4-digit PIN').pressSequentially('2468');
+	await press(laptop, 'Save');
+	await says(laptop, "That's not the PIN");
+	await laptop.getByText('Forgot yours? Open chored.app in a private window').waitFor();
+	assert.deepEqual([await laptop.getByLabel('Your PIN now').inputValue(), await laptop.getByLabel('New 4-digit PIN').inputValue()], ['', '2468'], 'only the wrong PIN has to be typed again');
+	await shot(laptop, 'pinWrong');
+	await laptop.keyboard.type('8642');
+	await press(laptop, 'Save');
 	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
 	await press(tablet, 'Dad');
 	await tablet.getByLabel('Your PIN').pressSequentially('1111');
@@ -552,6 +569,11 @@ try {
 	assert.equal(await phone.getByRole('button', { name: /^Notifications/ }).count(), 0, 'an older group has no notifications to turn on');
 	assert.equal(await phone.getByRole('button', { name: /^Sign out/ }).count(), 0, 'and nobody can sign out');
 	await press(phone, 'Close');
+	await press(laptop, 'You and this device');
+	await press(laptop, 'Change your PIN');
+	await laptop.getByLabel('New 4-digit PIN').waitFor();
+	assert.equal(await laptop.getByLabel('Your PIN now').count(), 0, "an older group wouldn't check it");
+	await press(laptop, 'Close');
 	approve = false;
 	await press(laptop, 'Update the group');
 	await laptop.getByRole('link', { name: 'Answer' }).click();
@@ -603,8 +625,14 @@ try {
 	const newPhone = await newDevice();
 	await authorize(newPhone);
 	await titled(newPhone, 'Welcome back');
+	await newPhone.getByText('If you had a PIN, this removes it').waitFor();
+	await shot(newPhone, 'welcomeBack');
 	await press(newPhone, 'Dad');
 	await titled(newPhone, 'Hi, Dad');
+	await press(newPhone, 'You and this device');
+	await press(newPhone, 'Set a PIN');
+	await newPhone.getByLabel('New 4-digit PIN').pressSequentially('2468');
+	await newPhone.getByRole('dialog').waitFor({ state: 'detached' });
 	await laptop.reload();
 	await titled(laptop, 'Hi, Dad');
 
@@ -674,6 +702,17 @@ try {
 	await icon.getByLabel('Your PIN').pressSequentially('1357');
 	await titled(icon, 'Hi, Sam');
 	assert.equal(await icon.getByRole('button', { name: 'Sign out' }).count(), 0, 'their own device is theirs again, with signing out only behind their face');
+	await press(icon, 'You and this device');
+	await press(icon, 'Change your PIN');
+	await icon.getByText('Forgot yours? Ask a leader to change it.').waitFor();
+	await press(icon, 'Remove the PIN');
+	assert.equal(await icon.getByRole('dialog').count(), 1, 'removing it takes the PIN too');
+	await icon.getByLabel('Your PIN now').pressSequentially('1357');
+	await shot(icon, 'changePin');
+	await press(icon, 'Remove the PIN');
+	await icon.getByRole('dialog').waitFor({ state: 'detached' });
+	await press(icon, 'You and this device');
+	await icon.getByRole('button', { name: 'Set a PIN' }).waitFor();
 
 	const old = { is: 'person', you: { id: 'x', name: 'Dad', face: '0🦊', role: 'leader', hasPin: false }, isShared: false, people: [], devices: [] };
 	await newPhone.context().route('https://*.workers.dev/**', (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type' }, json: old }));

@@ -47,7 +47,7 @@ export function readFace(input: Input): string {
 	return face;
 }
 export const readRole = (input: Input) => read(input, 'role', /^(leader|member)$/) as Role;
-export const readPin = (input: Input) => read(input, 'pin', /^\d{4}$/);
+export const readPin = (input: Input, field = 'pin') => read(input, field, /^\d{4}$/);
 export const readAbout = (input: Input) => read(input, 'about', /^.{1,60}$/u);
 export const readId = (input: Input, field: string) => read(input, field, /^[\w-]{1,64}$/);
 /** Reads a list of at least one id. */

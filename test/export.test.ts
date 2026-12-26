@@ -11,7 +11,7 @@ afterEach(() => family.cloudflare.stop());
 test('a leader downloads everything, without anything that lets someone in', async () => {
 	const sam = await family.add('Sam');
 	const phone = await family.connect(sam.id);
-	await family.lead('POST /people/pin', { person: sam.id, pin: '2468' });
+	await family.givePin(sam.id, '1357');
 	const invite = await family.invite(sam.id);
 	const jpeg = Buffer.from([0xff, 0xd8, 0xff, 1]).toString('base64');
 	await family.call(family.dad, 'POST /pictures', { data: jpeg });

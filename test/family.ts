@@ -4,6 +4,9 @@ import { startFakeCloudflare } from './fakeCloudflare.ts';
 
 export type Lead = PersonView & { lead: LeaderView };
 
+/** Dad's PIN, once he has one. */
+export const DADS_PIN = '2468';
+
 /** A new group with one leader, Dad, on his laptop. */
 export async function startFamily() {
 	const cloudflare = await startFakeCloudflare();
@@ -33,6 +36,11 @@ export async function startFamily() {
 		async add(name: string, role = 'member'): Promise<Person> {
 			const { people } = await lead('POST /people', { name, face: '1🐸', role });
 			return people.at(-1) as Person;
+		},
+		/** Gives someone a PIN as Dad, who needs one of his own for that. */
+		async givePin(person: string, pin: string): Promise<void> {
+			await lead('POST /pin', { pin: DADS_PIN, yourPin: DADS_PIN });
+			await lead('POST /people/pin', { person, pin, yourPin: DADS_PIN });
 		},
 		/** Connects a device to a person, or a shared one to nobody, and returns its secret. */
 		connect: async (person: string | null): Promise<string> => (await call(await invite(person), 'POST /join', { about: 'Phone' })).body.secret,

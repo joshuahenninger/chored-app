@@ -304,6 +304,7 @@ export class Group extends DurableObject<Env> {
 					isShared: !isOwn(caller),
 					canSignOut: isOwn(caller),
 					hasEqualTeams: true,
+					guardsPins: true,
 					// Someone who borrows a device doesn't see where its owner's notifications go.
 					push: isOwn(caller) ? device.push && (JSON.parse(device.push) as PushAddress).endpoint : null,
 					people,
@@ -342,6 +343,8 @@ export class Group extends DurableObject<Env> {
 		const person = 'person' in input ? this.leaderCalled(readId(input, 'person')) : this.addPerson({ ...input, role: 'leader' }, null);
 		if (!this.records.fact('timeZone')) this.records.setFact('timeZone', timeZone);
 		this.records.setFact('usedKey', keyHash);
+		// Only the Cloudflare account can bring someone here, and a group's only leader has no other way past a PIN they forgot.
+		if (this.records.person(person).pin) this.savePin(person, null, person);
 		this.addDevice(secretHash, person, about);
 		return { secret };
 	}
@@ -393,22 +396,24 @@ export class Group extends DurableObject<Env> {
 		const id = readId(input, 'person');
 		const guess = 'pin' in input ? await hashPin(id, readPin(input)) : null;
 		const person = this.records.person(id);
-		const now = Date.now();
-		if (person.pin) {
-			if (person.pin_wait > now) throw new Refusal({ is: 'pinWait', until: new Date(person.pin_wait).toISOString() });
-			if (guess !== person.pin) {
-				const misses = person.pin_misses + 1;
-				// One minute after the fifth wrong guess, then twice as long each time, up to an hour.
-				const wait = misses > FREE_GUESSES ? now + Math.min(60, 2 ** (misses - FREE_GUESSES - 1)) * MINUTE : 0;
-				this.records.setPinMisses(id, misses, wait);
-				throw new Refusal(wait ? { is: 'pinWait', until: new Date(wait).toISOString() } : { is: 'wrongPin' });
-			}
-			this.records.setPinMisses(id, 0, 0);
-		} else if (person.role === 'leader') {
-			throw new Refusal({ is: 'needsPin' });
-		}
+		if (person.pin) this.checkPin(person, guess);
+		else if (person.role === 'leader') throw new Refusal({ is: 'needsPin' });
 		if (device.person === id) this.records.setSignedOut(device.id, false);
-		else this.records.setActing(device.id, id, now + STAY);
+		else this.records.setActing(device.id, id, Date.now() + STAY);
+	}
+
+	/** Refuses any guess that isn't the person's PIN. Too many wrong ones in a row make them wait. */
+	private checkPin({ id, pin, pin_misses, pin_wait }: PersonRow, guess: string | null): void {
+		const now = Date.now();
+		if (pin_wait > now) throw new Refusal({ is: 'pinWait', until: new Date(pin_wait).toISOString() });
+		if (guess !== pin) {
+			const misses = pin_misses + 1;
+			// One minute after the fifth wrong guess, then twice as long each time, up to an hour.
+			const wait = misses > FREE_GUESSES ? now + Math.min(60, 2 ** (misses - FREE_GUESSES - 1)) * MINUTE : 0;
+			this.records.setPinMisses(id, misses, wait);
+			throw new Refusal(wait ? { is: 'pinWait', until: new Date(wait).toISOString() } : { is: 'wrongPin' });
+		}
+		this.records.setPinMisses(id, 0, 0);
 	}
 
 	/** Makes sure that the people a task names are in the group. */
@@ -450,9 +455,19 @@ export class Group extends DurableObject<Env> {
 		this.history.add({ what: 'person removed', by, person: id, details: { name, coins: this.coins.balance(id) } });
 	}
 
+	/** Sets or removes a PIN, after checking the PIN of whoever asks. Their device may have been left open for anyone. */
 	async setPin(id: string, input: Input, by: string): Promise<void> {
 		const pin = input.pin === null ? null : await hashPin(id, readPin(input));
+		const guess = 'yourPin' in input ? await hashPin(by, readPin(input, 'yourPin')) : null;
 		this.records.person(id);
+		const asker = this.records.person(by);
+		if (asker.pin) this.checkPin(asker, guess);
+		// Someone without a PIN can't prove who they are, so all they can do is choose their own.
+		else if (id !== by) throw new Refusal({ is: 'needsPin' });
+		this.savePin(id, pin, by);
+	}
+
+	private savePin(id: string, pin: string | null, by: string): void {
 		this.records.setPin(id, pin);
 		this.records.endActing(id);
 		this.history.add({ what: pin ? 'pin set' : 'pin removed', by, person: id });

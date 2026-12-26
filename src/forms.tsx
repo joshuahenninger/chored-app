@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
 import type { Role } from '../shared/api.ts';
 import { Face, randomFace } from './Face.tsx';
 import type { Trouble } from './group.ts';
@@ -137,13 +137,41 @@ export function PersonForm({ person, submit, onSubmit }: { person?: PersonDetail
 	);
 }
 
+interface PinFieldProps {
+	label: string;
+	value: string;
+	onChange: (digits: string) => void;
+	autoFocus?: boolean;
+	ref?: Ref<HTMLInputElement>;
+}
+
+/** A field that holds up to four digits, and nothing else. */
+export function PinField({ label, value, onChange, autoFocus = false, ref }: PinFieldProps) {
+	return (
+		<label>
+			{label}
+			<input
+				ref={ref}
+				className="pin"
+				type="password"
+				inputMode="numeric"
+				autoComplete="off"
+				required
+				pattern="\d{4}"
+				value={value}
+				onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 4))}
+				autoFocus={autoFocus}
+			/>
+		</label>
+	);
+}
+
 /** Asks for four digits, and sends them when the last one is typed. */
 export function PinForm({ label, onPin }: { label: string; onPin: Act<string> }) {
 	const [pin, setPin] = useState('');
 	const [trouble, setTrouble] = useState<Trouble>();
 
-	async function type(typed: string) {
-		const digits = typed.replace(/\D/g, '').slice(0, 4);
+	async function type(digits: string) {
 		setPin(digits);
 		if (digits.length < 4) return;
 		setTrouble(await onPin(digits));
@@ -153,10 +181,7 @@ export function PinForm({ label, onPin }: { label: string; onPin: Act<string> })
 	return (
 		<>
 			<TroubleNote trouble={trouble} />
-			<label>
-				{label}
-				<input className="pin" type="password" inputMode="numeric" autoComplete="off" value={pin} onChange={(event) => void type(event.target.value)} autoFocus />
-			</label>
+			<PinField label={label} value={pin} onChange={(digits) => void type(digits)} autoFocus />
 		</>
 	);
 }

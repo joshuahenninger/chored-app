@@ -1,28 +1,28 @@
 import { type FormEvent, useState } from 'react';
-import type { Currency, Person } from '../shared/api.ts';
+import type { Person, PersonView } from '../shared/api.ts';
 import { Coins } from './Coins.tsx';
 import { Face, Icon } from './Face.tsx';
-import { type Act, PersonForm, PinForm, Question, Sheet, TroubleNote } from './forms.tsx';
+import { type Act, PersonForm, Question, Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
 import type { SavedGroup, Trouble } from './group.ts';
 import { InviteLink } from './InviteLink.tsx';
+import { PinSheet } from './PinSheet.tsx';
 import { Row } from './Row.tsx';
 import { en as text } from './text/en.ts';
 
 interface PersonScreenProps {
 	person: Person;
 	coins: number;
-	currency: Currency;
-	isYou: boolean;
-	/** Whether this is a device that everyone uses, and not the leader's own. */
-	isShared: boolean;
+	view: PersonView;
 	group: SavedGroup;
 	change: Change;
 	onRemoved: () => void;
 }
 
 /** Everything a leader can do for one person. */
-export function PersonScreen({ person, coins, currency, isYou, isShared, group, change, onRemoved }: PersonScreenProps) {
+export function PersonScreen({ person, coins, view, group, change, onRemoved }: PersonScreenProps) {
+	const { currency } = view.fun;
+	const isYou = person.id === view.you.id;
 	const [open, setOpen] = useState<'invite' | 'coins' | 'pin' | 'edit' | 'remove'>();
 	const close = () => setOpen(undefined);
 
@@ -64,11 +64,7 @@ export function PersonScreen({ person, coins, currency, isYou, isShared, group, 
 					<CoinsForm onSubmit={(input) => save('POST /coins', { ...input, person: person.id })} />
 				</Sheet>
 			)}
-			{open === 'pin' && (
-				<Sheet title={text.pin.title(person.name)} onClose={close}>
-					<SetPin person={person} isOwnDevice={isYou && !isShared} save={save} />
-				</Sheet>
-			)}
+			{open === 'pin' && <PinSheet person={person} view={view} change={change} onClose={close} />}
 			{open === 'edit' && (
 				<Sheet title={text.people.editTitle(person.name)} onClose={close}>
 					<PersonForm person={person} submit={text.save} onSubmit={(details) => save('POST /people/edit', { ...details, person: person.id })} />
@@ -78,22 +74,6 @@ export function PersonScreen({ person, coins, currency, isYou, isShared, group, 
 				<Question title={text.people.removeTitle(person.name)} yes={text.people.remove(person.name)} onYes={remove} onClose={close}>
 					<p>{text.people.removeMeans}</p>
 				</Question>
-			)}
-		</>
-	);
-}
-
-/** Sets or removes a PIN. Only a leader can do it for someone else, or on a shared device. */
-export function SetPin({ person, isOwnDevice, save }: { person: Person; isOwnDevice: boolean; save: (route: string, input: object) => Promise<Trouble | undefined> }) {
-	const setPin = (pin: string | null) => (isOwnDevice ? save('POST /pin', { pin }) : save('POST /people/pin', { person: person.id, pin }));
-	return (
-		<>
-			<p>{text.pin.what}</p>
-			<PinForm label={text.pin.new} onPin={setPin} />
-			{person.hasPin && (
-				<button type="button" className="plain" onClick={() => void setPin(null)}>
-					{text.pin.remove}
-				</button>
 			)}
 		</>
 	);

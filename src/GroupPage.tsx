@@ -206,7 +206,7 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 				</div>
 				{isShared && (
 					<button className="small" onClick={() => void change('POST /leave')}>
-						{text.home.done}
+						{text.signOut.yes}
 					</button>
 				)}
 			</header>
@@ -259,6 +259,7 @@ function You({ view, group, change, onClose }: { view: PersonView; group: SavedG
 	const { you, isShared, canSignOut, push, fun } = view;
 	const [isSettingPin, setIsSettingPin] = useState(false);
 	const [isSigningOut, setIsSigningOut] = useState(false);
+	const [trouble, setTrouble] = useState<Trouble>();
 
 	if (isSigningOut && !you.hasPin) {
 		return (
@@ -294,6 +295,7 @@ function You({ view, group, change, onClose }: { view: PersonView; group: SavedG
 	}
 	return (
 		<Sheet key="you" title={you.name} onClose={onClose}>
+			<TroubleNote trouble={trouble} />
 			{!isShared && (
 				<button className="option" onClick={() => setIsSettingPin(true)}>
 					<Icon icon="🔒" />
@@ -304,8 +306,8 @@ function You({ view, group, change, onClose }: { view: PersonView; group: SavedG
 			{!isShared && push !== undefined && <NotifySwitch address={push} group={group} change={change} />}
 			{fun.celebrates && <SoundSwitch />}
 			{!isShared && <HomeScreen group={group} />}
-			{canSignOut && (
-				<button className="option" onClick={() => setIsSigningOut(true)}>
+			{(isShared || canSignOut) && (
+				<button className="option" onClick={async () => (isShared ? setTrouble(await change('POST /leave')) : setIsSigningOut(true))}>
 					<Icon icon="👋" />
 					<span>
 						{text.signOut.yes}

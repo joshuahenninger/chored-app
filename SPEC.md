@@ -183,8 +183,9 @@ A phone can buzz while Chored is closed. Each device has its own switch behind t
 - A personal invite signs one person in on one device. The leader shows it as a code to scan, or sends it as a link.
 - A leader can set up a shared device, such as a tablet on the fridge. It shows everyone's faces, and people tap theirs.
 - On a shared device, members can have a 4-digit PIN, and leaders must have one. The group's Worker checks PINs. After five wrong guesses in a row a person has to wait a minute, and each wrong guess after that doubles the wait, up to an hour.
-- A shared device goes back to the faces after two minutes without a touch, or when the person selects **I'm done**.
-- Anyone can sign out on their own device, to let someone else use it for a while. It stays in the group and works like a shared device until they are back, and their PIN makes it theirs again. Signing out asks them to choose a PIN first if they have none. Their notifications still come to it, but whoever borrows it can't change anything about the device.
+- A shared device goes back to the faces after two minutes without a touch, or when the person selects **Sign out**.
+- Everyone can sign out, on any device, so that another member or leader can sign in. On a device that isn't their own, that goes right back to the faces.
+- Someone can also sign out on their own device, to let others use it for a while. It stays in the group and works like a shared device until they are back, and their PIN makes it theirs again. Signing out asks them to choose a PIN first if they have none. Their notifications still come to it, but whoever borrows it can't change anything about the device.
 - People choose their own PIN on their own device. A leader can set or remove anyone's PIN from any device. Members can't choose one on a shared device, because anyone could tap a face that has no PIN and lock its owner out.
 - A leader can disconnect a device.
 - A leader can remove a person, but not themselves. That disconnects the person's devices, and any task they have goes back to the board unpaid. A task they had with others stays with the others. Their coin entries stay on record.

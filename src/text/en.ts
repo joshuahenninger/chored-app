@@ -207,6 +207,7 @@ export const en = {
 		newWhat: "You're its first leader. What should everyone call you?",
 		start: 'Start',
 		backTitle: 'Welcome back. Which one is you?',
+		backPin: 'If you had a PIN, this removes it. You can choose a new one after.',
 		someoneNew: "I'm not here",
 	},
 
@@ -546,6 +547,13 @@ export const en = {
 		change: 'Change your PIN',
 		replace: 'Change the PIN',
 		remove: 'Remove the PIN',
+		now: 'Your PIN now',
+		yours: 'Your own PIN',
+		ownFirst: 'Choose your own PIN first',
+		ownFirstWhy: "You'll need it each time you change someone else's.",
+		forgot: 'Forgot yours? Ask a leader to change it.',
+		forgotLeader: 'Forgot yours? Another leader can change it.',
+		forgotAlone: 'Forgot yours? Open chored.app in a private window, and set up your group again with the same Cloudflare account. That removes your PIN.',
 	},
 
 	invite: {

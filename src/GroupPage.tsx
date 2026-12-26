@@ -14,9 +14,9 @@ import { HomeScreen } from './HomeScreen.tsx';
 import { aboutThisDevice } from './invite.ts';
 import { follow } from './live.ts';
 import { ManagePage } from './ManagePage.tsx';
-import { SetPin } from './PersonScreen.tsx';
 import { NotifySwitch } from './NotifySwitch.tsx';
 import { isNotified, keepNotified } from './notify.ts';
+import { PinSheet } from './PinSheet.tsx';
 import { StorePage } from './StorePage.tsx';
 import { connect, lose, refreshFor, type Show } from './setup.ts';
 import { Symbol } from './Symbol.tsx';
@@ -102,6 +102,7 @@ function Claim({ group, leaders, show }: { group: SavedGroup; leaders: Person[];
 	return (
 		<section>
 			<h2>{text.claim.backTitle}</h2>
+			<p>{text.claim.backPin}</p>
 			<TroubleNote trouble={trouble} />
 			<FaceButtons people={leaders} onTap={async ({ id }) => setTrouble(await claim({ person: id }))} />
 			<button className="plain" onClick={() => setIsNew(true)}>
@@ -278,21 +279,7 @@ function You({ view, group, change, onClose }: { view: PersonView; group: SavedG
 		);
 	}
 
-	if (isSettingPin) {
-		return (
-			<Sheet key="pin" title={text.pin.title(you.name)} onClose={onClose}>
-				<SetPin
-					person={you}
-					isOwnDevice
-					save={async (route, input) => {
-						const trouble = await change(route, input);
-						if (!trouble) onClose();
-						return trouble;
-					}}
-				/>
-			</Sheet>
-		);
-	}
+	if (isSettingPin) return <PinSheet person={you} view={view} change={change} onClose={onClose} />;
 	return (
 		<Sheet key="you" title={you.name} onClose={onClose}>
 			<TroubleNote trouble={trouble} />

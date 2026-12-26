@@ -57,7 +57,7 @@ function usePlace() {
 
 /** Where leaders look after the people, the devices, and the settings. */
 export function ManagePage({ view, lead, group, change }: { view: PersonView; lead: LeaderView; group: SavedGroup; change: Change }) {
-	const { you, isShared, people, fun } = view;
+	const { people, fun } = view;
 	const { goal, currency } = fun;
 	const { place, last, go, back } = usePlace();
 	const [isAdding, setIsAdding] = useState(false);
@@ -83,9 +83,7 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 				<PersonScreen
 					person={person}
 					coins={lead.coins[person.id] ?? 0}
-					currency={currency}
-					isYou={person.id === you.id}
-					isShared={isShared}
+					view={view}
 					group={group}
 					change={change}
 					onRemoved={back}

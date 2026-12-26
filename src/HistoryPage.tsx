@@ -55,12 +55,12 @@ export function HistoryPage({ group, version }: { group: SavedGroup; version: nu
 				<div key={day}>
 					<h3>{day}</h3>
 					<ul className="list">
-						{entries.map(({ id, at, is, title, icon, person, by, amount }) => (
+						{entries.map(({ id, at, is, title, icon, person, helpers, by, amount }) => (
 							<li key={id}>
 								<Icon icon={icon} />
 								<div>
 									<strong>{title ?? text.history.adjusted}</strong>
-									<small>{is === 'missed' ? text.history.missed(person) : text.history.entry(is, person ?? '', by, new Date(at))}</small>
+									<small>{is === 'missed' ? text.history.missed(person) : text.history.entry(is, person ?? '', helpers ?? [], by, new Date(at))}</small>
 								</div>
 								{WITH_COINS.includes(is) && <Coins amount={amount} />}
 							</li>

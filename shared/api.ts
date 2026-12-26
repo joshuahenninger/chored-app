@@ -163,6 +163,9 @@ export interface HistoryEntry {
 		| 'assigned'
 		/** A leader put someone's task back on the board. */
 		| 'freed'
+		/** Someone was added to a team, left it, or was taken off it. */
+		| 'joined'
+		| 'left'
 		| 'paid'
 		| 'missed'
 		| 'bought'
@@ -174,6 +177,8 @@ export interface HistoryEntry {
 	icon: string | null;
 	/** Whose it was. For a missed task, whom it was for, if anyone. */
 	person: string | null;
+	/** Who else was on it with them. */
+	helpers?: string[];
 	/** Who did it to them or for them, if someone else did. For a task that paid, who approved it. */
 	by: string | null;
 	/** How many coins the person got. It is below zero when they spent some. */

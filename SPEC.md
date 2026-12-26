@@ -114,7 +114,8 @@ An entry keeps the names, the reward, and the task's other details as they were 
 Only leaders see **History**. It shows these things for everyone, with who, when, how many coins, and which leader was involved:
 
 - Who claimed a task, gave it back, or ran out of time, and when a leader gave a task to someone or put it back on the board.
-- Finished and missed tasks. A finished one is listed at the time it was done.
+- Who was added to a team, who left it, and who was taken off it, and by whom.
+- Finished and missed tasks. A finished one is listed at the time it was done. A task that a team did has an entry for each person, with their own coins and who they did it with.
 - Purchases, used tickets, refunds, and coins that a leader gave or took.
 
 ## Store

@@ -377,20 +377,26 @@ export const en = {
 		adjusted: 'From a leader',
 		older: 'Show older',
 		day: (date: Date) => date.toLocaleDateString('en', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }),
-		entry: (is: Exclude<HistoryEntry['is'], 'missed'>, name: string, by: string | null, date: Date) => {
+		entry: (is: Exclude<HistoryEntry['is'], 'missed'>, name: string, helpers: string[], by: string | null, date: Date) => {
 			const what = {
 				claimed: `${name} claimed it`,
 				returned: `${name} gave it back`,
 				ranOut: `${name} ran out of time`,
 				assigned: by ? `${by} gave it to ${name}` : `${name} took it`,
 				freed: by ? `${by} took it back from ${name}` : `${name} gave it back`,
-				paid: `${name} did it`,
+				joined: by ? `${by} added ${name} to the team` : `${name} joined the team`,
+				left: by ? `${by} took ${name} off the team` : `${name} left the team`,
+				paid: helpers.length > 0 ? `${name} did it with ${list(helpers)}` : `${name} did it`,
 				bought: `${name} bought it`,
 				given: `${name} used the ticket`,
 				refunded: `${name} got a refund`,
 				adjusted: name,
 			}[is];
-			const more: Partial<Record<HistoryEntry['is'], string | null>> = {
+			const whoElse = helpers.length > 0 && `${list(helpers)} ${helpers.length === 1 ? 'was' : 'were'} helping`;
+			const more: Partial<Record<HistoryEntry['is'], string | false | null>> = {
+				returned: whoElse,
+				ranOut: whoElse,
+				freed: whoElse,
 				paid: by && `Checked by ${by}`,
 				given: by && `Given by ${by}`,
 				refunded: by && `Refunded by ${by}`,

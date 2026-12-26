@@ -81,6 +81,8 @@ const SHOWN: Partial<Record<Happening, HistoryEntry['is']>> = {
 	'task ran out of time': 'ranOut',
 	'task assigned': 'assigned',
 	'task freed': 'freed',
+	'task joined': 'joined',
+	'task left': 'left',
 	'task paid': 'paid',
 	'task missed': 'missed',
 	'ticket bought': 'bought',
@@ -124,7 +126,7 @@ export class History {
 			)
 			.toArray()
 			.map(({ id, at, what, by_id, by_name, person, person_name, amount, details }) => {
-				const { title, note, icon, doneAt }: { title?: string; note?: string | null; icon?: string | null; doneAt?: string } = JSON.parse(details);
+				const { title, note, icon, helpers = [], doneAt }: { title?: string; note?: string | null; icon?: string | null; helpers?: string[]; doneAt?: string } = JSON.parse(details);
 				return {
 					id,
 					at: (what === 'task paid' && doneAt) || new Date(at).toISOString(),
@@ -132,6 +134,7 @@ export class History {
 					title: title ?? note ?? null,
 					icon: icon ?? null,
 					person: person_name,
+					helpers,
 					by: by_id === person ? null : by_name,
 					amount: amount ?? 0,
 				};

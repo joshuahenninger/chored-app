@@ -29,6 +29,8 @@ type TaskRow = {
 	claimed_at: number | null;
 	/** When a claim runs out. */
 	until: number | null;
+	/** When to say that a claim is about to run out. Nothing, after that. */
+	warn: number | null;
 	/** What a leader said when they sent it back. */
 	sent_back: string | null;
 	done_at: number | null;
@@ -47,6 +49,8 @@ const TABLES = `
 `;
 
 const MINUTE = 60_000;
+/** The longest that a claim has left when its owner hears about it, in minutes. A shorter claim has a quarter of its time left. */
+const LONGEST_WARNING = 60;
 
 /**
  * The board. Every change checks and saves without waiting, so two people can't both win.
@@ -66,7 +70,7 @@ export class Tasks {
 		this.coins = coins;
 		this.fun = fun;
 		sql.exec(TABLES);
-		addColumns(sql, 'tasks', { template: 'TEXT', claimed_at: 'INTEGER', icon: 'TEXT', golden: 'INTEGER NOT NULL DEFAULT 0' });
+		addColumns(sql, 'tasks', { template: 'TEXT', claimed_at: 'INTEGER', icon: 'TEXT', golden: 'INTEGER NOT NULL DEFAULT 0', warn: 'INTEGER' });
 		records.once('hasRemembered', () => {
 			const latest = sql.exec<TaskRow>("SELECT *, MAX(added) FROM tasks WHERE state != 'suggested' GROUP BY title COLLATE NOCASE").toArray();
 			for (const task of latest) this.remember({ ...task, checked: task.checked === 1 }, task.added);
@@ -231,9 +235,16 @@ export class Tasks {
 		return late.length > 0;
 	}
 
-	/** When the next claim runs out. */
+	/** The claims that are about to run out. Each one comes up once. */
+	takeWarnings(): { person: string | null; title: string; until: number }[] {
+		return this.sql
+			.exec<{ person: string | null; title: string; until: number }>("UPDATE tasks SET warn = NULL WHERE state = 'claimed' AND warn <= ? RETURNING person, title, until", Date.now())
+			.toArray();
+	}
+
+	/** When the next claim runs out, or is about to. */
 	nextExpiry(): number | null {
-		return this.sql.exec<{ next: number | null }>("SELECT MIN(until) AS next FROM tasks WHERE state = 'claimed'").one().next;
+		return this.sql.exec<{ next: number | null }>("SELECT MIN(COALESCE(warn, until)) AS next FROM tasks WHERE state = 'claimed'").one().next;
 	}
 
 	private find(id: string, ...states: TaskRow['state'][]): TaskRow {
@@ -251,9 +262,10 @@ export class Tasks {
 	private give(task: TaskRow, person: string, sentBack: string | null, what: Happening, by: string): void {
 		const now = Date.now();
 		const until = task.minutes ? now + task.minutes * MINUTE : null;
+		const warn = until && task.minutes ? until - Math.min(LONGEST_WARNING, task.minutes / 4) * MINUTE : null;
 		// A task that was sent back keeps the time it was first claimed.
 		const claimedAt = sentBack === null ? now : task.claimed_at;
-		this.sql.exec("UPDATE tasks SET state = 'claimed', person = ?, claimed_at = ?, until = ?, sent_back = ?, done_at = NULL WHERE id = ?", person, claimedAt, until, sentBack, task.id);
+		this.sql.exec("UPDATE tasks SET state = 'claimed', person = ?, claimed_at = ?, until = ?, warn = ?, sent_back = ?, done_at = NULL WHERE id = ?", ...[person, claimedAt, until, warn, sentBack, task.id]);
 		this.note(what, task, { by, person }, sentBack ? { said: sentBack } : {});
 	}
 
@@ -265,15 +277,15 @@ export class Tasks {
 	private pay(task: TaskRow, by: string): void {
 		const amount = task.golden ? task.reward * 2 : task.reward;
 		if (task.person) this.coins.add(task.person, amount, 'task', task.id);
-		this.fun.addToGoal(amount);
+		this.fun.addToGoal(amount, by);
 		this.sql.exec("UPDATE tasks SET state = 'paid' WHERE id = ?", task.id);
 		this.note('task paid', task, { by, amount });
 	}
 
 	/** Records what happened to a task, with the task as it was. */
 	private note(what: Happening, task: TaskRow, happened: Omit<Happened, 'what' | 'about' | 'details'>, more: object = {}): void {
-		const { id, title, icon, note, reward, golden, checked, due, minutes, template, person, claimed_at, done_at } = task;
-		const details = { title, icon, note, reward, golden: golden === 1, checked: checked === 1, due: time(due), minutes, template, claimedAt: time(claimed_at), doneAt: time(done_at), ...more };
+		const { id, title, icon, note, reward, golden, checked, due, minutes, reserved, template, person, claimed_at, done_at } = task;
+		const details = { title, icon, note, reward, golden: golden === 1, checked: checked === 1, due: time(due), minutes, reserved, template, claimedAt: time(claimed_at), doneAt: time(done_at), ...more };
 		this.history.add({ what, about: id, person, ...happened, details });
 	}
 }

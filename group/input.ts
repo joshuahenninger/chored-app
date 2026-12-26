@@ -1,6 +1,7 @@
 import { firstEmoji } from '../shared/emoji.ts';
 import type { Extras, Goal, GroupSettings, Role, Schedule, Settings, StoreItem, Template } from '../shared/api.ts';
 import { isPhoto } from './pictures.ts';
+import type { PushAddress } from './push.ts';
 import { Refusal } from './refusal.ts';
 import { isTimeZone } from './schedule.ts';
 
@@ -43,6 +44,15 @@ export const readRole = (input: Input) => read(input, 'role', /^(leader|member)$
 export const readPin = (input: Input) => read(input, 'pin', /^\d{4}$/);
 export const readAbout = (input: Input) => read(input, 'about', /^.{1,60}$/u);
 export const readId = (input: Input, field: string) => read(input, field, /^[\w-]{1,64}$/);
+/** The services that browsers get their notifications from. A group sends nothing anywhere else. */
+const PUSH_SERVICE = /^https:\/\/(fcm\.googleapis|([\w-]+\.)+(google|push\.apple|push\.services\.mozilla|notify\.windows))\.com\/\S{1,1000}$/;
+
+export const readPushAddress = (input: Input): PushAddress => ({
+	endpoint: read(input, 'endpoint', PUSH_SERVICE),
+	p256dh: read(input, 'p256dh', /^[\w-]{87}$/),
+	auth: read(input, 'auth', /^[\w-]{22}$/),
+});
+
 export const readTitle = (input: Input) => read(input, 'title', /^.{1,80}$/u);
 export const readNote = (input: Input) => orNull(input, 'note', () => read(input, 'note', /^[^]{1,500}$/u));
 const readIcon = (input: Input) =>

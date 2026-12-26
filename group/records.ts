@@ -25,6 +25,8 @@ export type DeviceRow = {
 	about: string;
 	added: number;
 	seen: number;
+	/** The address for its notifications. Nothing, while they are off, and empty when it stopped working. */
+	push: string | null;
 };
 
 const TABLES = `
@@ -53,6 +55,7 @@ export class Records {
 		this.sql = sql;
 		sql.exec(TABLES);
 		addColumns(sql, 'people', { removed: 'INTEGER' });
+		addColumns(sql, 'devices', { push: 'TEXT' });
 		for (const { id, face } of sql.exec<PersonRow>("SELECT * FROM people WHERE face GLOB '[0-9][0-9][0-9][0-9]'").toArray()) {
 			sql.exec('UPDATE people SET face = ? WHERE id = ?', `${face[0]}${FIRST_EMOJI[Number(face[1])]}`, id);
 		}
@@ -147,6 +150,19 @@ export class Records {
 
 	removeDevice(id: string): void {
 		this.sql.exec('DELETE FROM devices WHERE id = ?', id);
+	}
+
+	devicesWithPush(): DeviceRow[] {
+		return this.sql.exec<DeviceRow>("SELECT * FROM devices WHERE push != ''").toArray();
+	}
+
+	setPush(id: string, push: string | null): void {
+		this.sql.exec('UPDATE devices SET push = ? WHERE id = ?', push, id);
+	}
+
+	/** Marks that an address stopped working, unless the device already has a newer one. */
+	losePush(id: string, push: string): void {
+		this.sql.exec("UPDATE devices SET push = '' WHERE id = ? AND push = ?", id, push);
 	}
 
 	/** Saves when a device was last used, to the hour, so that most requests write nothing. */

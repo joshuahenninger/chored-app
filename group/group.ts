@@ -5,8 +5,10 @@ import { Coins } from './coins.ts';
 import { exportAll } from './export.ts';
 import { Fun } from './fun.ts';
 import { History } from './history.ts';
-import { type Input, orNull, readAbout, readAmount, readData, readExtras, readFace, readGoal, readId, readItem, readName, readNote, readPin, readPrice, readRole, readSettings, readTask, readTemplate, readTimeZone, readTitle } from './input.ts';
+import { type Input, orNull, readAbout, readAmount, readData, readExtras, readFace, readGoal, readId, readItem, readName, readNote, readPin, readPrice, readPushAddress, readRole, readSettings, readTask, readTemplate, readTimeZone, readTitle } from './input.ts';
+import { Notifier } from './notifier.ts';
 import { Pictures } from './pictures.ts';
+import type { PushAddress } from './push.ts';
 import { type DeviceRow, type PersonRow, Records, showPerson } from './records.ts';
 import { Refusal } from './refusal.ts';
 import { Store } from './store.ts';
@@ -116,6 +118,13 @@ const ROUTES: Record<string, Route> = {
 		if (!device.person) throw new Refusal({ is: 'notAllowed' });
 		return group.invite({ person: person.id }, person.id);
 	}),
+	'GET /push/key': only('person', async (group) => ({ key: await group.notifier.key() })),
+	'POST /push': only('person', (group, { device }, input) => {
+		// Whoever walks past a shared device would read what is for someone else.
+		if (!device.person) throw new Refusal({ is: 'notAllowed' });
+		return group.notifier.turnOn(device, readPushAddress(input));
+	}),
+	'POST /push/off': only('person', (group, { device }) => group.records.setPush(device.id, null)),
 	'POST /devices/disconnect': leader((group, input, by) => group.disconnect(readId(input, 'device'), by.id)),
 	'POST /settings': leader((group, input, by) => group.saveSettings(input, by.id)),
 	'POST /extras': leader((group, input, by) => group.fun.saveExtras(readExtras(input), by.id)),
@@ -142,10 +151,11 @@ const LIVE = 'chored';
 /** One group's people, devices and rules. */
 export class Group extends DurableObject<Env> {
 	readonly records = new Records(this.ctx.storage.sql);
-	readonly history = new History(this.ctx.storage.sql);
+	readonly history = new History(this.ctx.storage.sql, (happened) => this.notifier.hear(happened));
 	readonly pictures = new Pictures(this.ctx.storage.sql);
 	readonly coins = new Coins(this.ctx.storage.sql);
 	readonly fun = new Fun(this.ctx.storage.sql, this.records, this.history, this.coins, () => this.timeZone());
+	readonly notifier = new Notifier(this.records, () => this.fun.extras().currency.name);
 	readonly tasks = new Tasks(this.ctx.storage.sql, this.records, this.history, this.coins, this.fun);
 	readonly templates = new Templates(this.ctx.storage.sql, this.tasks, this.history, () => this.timeZone());
 	readonly store = new Store(this.ctx.storage.sql, this.coins, this.history, () => this.timeZone());
@@ -224,14 +234,28 @@ export class Group extends DurableObject<Env> {
 			socket.send(JSON.stringify(news));
 			socket.close();
 		}
-		const next = [this.tasks.nextExpiry(), this.templates.nextRun(), this.fun.nextGolden()].filter((at) => at !== null);
+		await this.wakeNext();
+	}
+
+	private async wakeNext(): Promise<void> {
+		const next = [this.tasks.nextExpiry(), this.templates.nextRun(), this.fun.nextGolden(), this.notifier.isWaiting() ? Date.now() : null].filter((at) => at !== null);
 		if (next.length > 0) await this.ctx.storage.setAlarm(Math.min(...next));
 		else await this.ctx.storage.deleteAlarm();
 	}
 
+	/*
+		12/25/26 - JMH
+
+		Notifications go out from here and never from the request that caused them. Sealing one
+		takes about a millisecond, and Cloudflare's free plan stops a request after ten. If that
+		ever happens here, some notifications are lost, but nobody's tap fails.
+
+		Reason: Keep the cost of notifications away from what people are waiting for.
+	*/
 	override async alarm(): Promise<void> {
-		this.catchUp();
-		await this.changed();
+		if (this.catchUp()) await this.changed();
+		await this.notifier.send();
+		await this.wakeNext();
 	}
 
 	/** Does what time has brought since the last request, and says whether there was anything. */
@@ -239,7 +263,9 @@ export class Group extends DurableObject<Env> {
 		const didExpire = this.tasks.expire();
 		const didRepeat = this.templates.run();
 		const didTurnGolden = this.fun.isGoldenTime() && this.tasks.turnGolden();
-		return didExpire || didRepeat || didTurnGolden;
+		const almostUp = this.tasks.takeWarnings();
+		for (const { person, title, until } of almostUp) this.notifier.warn(person, title, until);
+		return didExpire || didRepeat || didTurnGolden || almostUp.length > 0;
 	}
 
 	private timeZone(): string {
@@ -265,6 +291,7 @@ export class Group extends DurableObject<Env> {
 					is: 'person',
 					you: showPerson(person),
 					isShared: !device.person,
+					push: device.push && (JSON.parse(device.push) as PushAddress).endpoint,
 					people,
 					tasks: this.tasks.board(person),
 					coins: this.coins.balance(person.id),

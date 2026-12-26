@@ -190,6 +190,11 @@ export interface PersonView {
 	is: 'person';
 	you: Person;
 	isShared: boolean;
+	/**
+	 * Where this device gets notifications. Nothing, while they are off, and empty when its address stopped
+	 * working. A group from before notifications doesn't say.
+	 */
+	push?: string | null;
 	people: Person[];
 	tasks: Task[];
 	coins: number;
@@ -201,7 +206,7 @@ export interface PersonView {
 }
 
 /** What this version of the group Worker can do. It goes up with every change that the page can notice. */
-export const ABILITY = 7;
+export const ABILITY = 8;
 
 /** What a group shows whoever is asking. A later view has a higher `version`. */
 export type GroupView = { ability: number; version: number } & (

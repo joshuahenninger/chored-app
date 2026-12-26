@@ -1,6 +1,7 @@
 // Every word the app shows, in English.
 
 import type { Schedule } from '../../shared/api.ts';
+import { countCoins, countTime } from '../../shared/words.ts';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const clock = (time: string) => new Date(`2000-01-01T${time}`).toLocaleTimeString('en', { timeStyle: 'short' });
@@ -14,11 +15,8 @@ export const en = {
 	add: 'Add',
 	close: 'Close',
 	back: 'Back',
-	coins: (amount: number, name: string) => `${amount.toLocaleString('en')} ${amount === 1 ? name.replace(/s$/, '') : name}`,
-	duration: (minutes: number) => {
-		const [amount, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [minutes / 60, 'hour'] : [minutes / 1440, 'day'];
-		return `${amount} ${unit}${amount === 1 ? '' : 's'}`;
-	},
+	coins: countCoins,
+	duration: countTime,
 
 	weekday: (day: number) => WEEKDAYS[day] ?? '',
 	/** Says when a task repeats, such as "Mon and Thu, every 2 weeks, 7:00 AM". */

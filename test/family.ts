@@ -36,6 +36,12 @@ export async function startFamily() {
 		},
 		/** Connects a device to a person, or a shared one to nobody, and returns its secret. */
 		connect: async (person: string | null): Promise<string> => (await call(await invite(person), 'POST /join', { about: 'Phone' })).body.secret,
+		/** Turns notifications on for a device, and returns the address they go to. */
+		async notify(secret: string, service?: string): Promise<string> {
+			const address = cloudflare.push.subscribe((await call(secret, 'GET /push/key')).body.key, service);
+			await call(secret, 'POST /push', address);
+			return address.endpoint;
+		},
 		/** Opens a live connection, and returns what it gets. */
 		async watch(secret: string) {
 			const { status, webSocket } = await cloudflare.group('/live', { headers: { upgrade: 'websocket', 'sec-websocket-protocol': `chored, ${secret}` } });

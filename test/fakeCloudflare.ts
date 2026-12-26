@@ -1,5 +1,6 @@
 import { convertV4MiniflareOptions, Miniflare, type Request, Response } from 'miniflare';
 import { buildInstaller } from '../tools/workers.ts';
+import { startPushService } from './pushService.ts';
 
 export const PAGE = 'http://localhost:8791';
 export const TOKEN = 'the-token';
@@ -26,6 +27,7 @@ interface Metadata {
 /** Runs the real installer against a stand-in for Cloudflare, which runs what it uploads in Cloudflare's local runtime. */
 export async function startFakeCloudflare() {
 	const account: Account = { accounts: [{ id: 'acct' }], refusals: {}, enabled: false, calls: [] };
+	const push = startPushService();
 	let worker: Miniflare | undefined;
 	let deploy: (ahead: number) => Promise<void> = async () => {};
 
@@ -59,6 +61,7 @@ export async function startFakeCloudflare() {
 						// The runtime's own timers go by the real clock, so they have to be set back by as much.
 						script: `const now = Date.now; Date.now = () => now() + ${ahead};\n${code.replaceAll('storage.setAlarm(', `storage.setAlarm(${-ahead} + `)}`,
 						compatibilityDate: metadata.compatibility_date,
+						outboundService: push.receive,
 						durableObjects: { GROUP: { className: 'Group', useSQLite: true } },
 						bindings: Object.fromEntries(metadata.bindings.flatMap(({ name, text }) => (text === undefined ? [] : [[name, text]]))),
 					});
@@ -91,6 +94,7 @@ export async function startFakeCloudflare() {
 	return {
 		account,
 		installer,
+		push,
 		/** Installs or updates the group, the way the page does. */
 		install: (leaderKeyHash: string, origin = PAGE) =>
 			installer.dispatchFetch('https://installer.test/install', {

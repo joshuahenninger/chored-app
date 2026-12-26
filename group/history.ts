@@ -90,18 +90,22 @@ const SHOWN_NAMES = Object.keys(SHOWN).map((what) => `'${what}'`).join(', ');
  */
 export class History {
 	private readonly sql: SqlStorage;
+	private readonly onAdd: (happened: Happened) => void;
 
-	constructor(sql: SqlStorage) {
+	constructor(sql: SqlStorage, onAdd: (happened: Happened) => void) {
 		this.sql = sql;
+		this.onAdd = onAdd;
 		sql.exec(TABLES);
 	}
 
-	add({ what, by, person = null, about = '', amount, details = {} }: Happened): void {
+	add(happened: Happened): void {
+		const { what, by, person = null, about = '', amount, details = {} } = happened;
 		this.sql.exec(
 			`INSERT INTO history (at, what, by_id, by_name, person, person_name, about, amount, details)
 			VALUES (?, ?, ?, (SELECT name FROM people WHERE id = ?), ?, (SELECT name FROM people WHERE id = ?), ?, ?, ?)`,
 			...[Date.now(), what, by, by, person, person, about || null, amount ?? null, JSON.stringify(details)],
 		);
+		this.onAdd(happened);
 	}
 
 	/** What people see, newest first. A person sees their own. With no person, it is everyone's. */

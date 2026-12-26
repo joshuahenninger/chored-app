@@ -15,7 +15,7 @@ const TABLES: Record<string, string[]> = {
 };
 const SECRET_FACTS = ['usedKey', 'pushKey'];
 /** The columns that hold a moment. */
-const TIMES = ['added', 'at', 'removed', 'seen', 'due', 'until', 'warn', 'claimed_at', 'done_at', 'next', 'next_due', 'latest', 'bought', 'asked', 'reached', 'ended'];
+const TIMES = ['added', 'at', 'removed', 'seen', 'due', 'until', 'warn', 'remind', 'claimed_at', 'done_at', 'next', 'next_due', 'latest', 'bought', 'asked', 'reached', 'ended'];
 /** The columns that hold JSON. */
 const NESTED = ['details', 'schedule', 'teamwork', 'helpers', 'shares'];
 const DAY = 86_400_000;

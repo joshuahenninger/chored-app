@@ -239,7 +239,7 @@ export class Group extends DurableObject<Env> {
 	}
 
 	private async wakeNext(): Promise<void> {
-		const next = [this.tasks.nextExpiry(), this.templates.nextRun(), this.fun.nextGolden(), this.notifier.isWaiting() ? Date.now() : null].filter((at) => at !== null);
+		const next = [...this.tasks.nextNotices(), this.templates.nextRun(), this.fun.nextGolden(), this.notifier.isWaiting() ? Date.now() : null].filter((at) => at !== null);
 		if (next.length > 0) await this.ctx.storage.setAlarm(Math.min(...next));
 		else await this.ctx.storage.deleteAlarm();
 	}
@@ -265,8 +265,10 @@ export class Group extends DurableObject<Env> {
 		const didRepeat = this.templates.run();
 		const didTurnGolden = this.fun.isGoldenTime() && this.tasks.turnGolden();
 		const almostUp = this.tasks.takeWarnings();
-		for (const { people, title, until } of almostUp) this.notifier.warn(people, title, until);
-		return didExpire || didRepeat || didTurnGolden || almostUp.length > 0;
+		const almostDue = this.tasks.takeReminders();
+		for (const { people, title, at } of almostUp) this.notifier.warn(people, title, at);
+		for (const { people, title, at } of almostDue) this.notifier.remind(people, title, at);
+		return didExpire || didRepeat || didTurnGolden || almostUp.length + almostDue.length > 0;
 	}
 
 	private timeZone(): string {

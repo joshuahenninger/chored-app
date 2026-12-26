@@ -166,12 +166,13 @@ A phone can buzz while Chored is closed. Each device has its own switch behind t
 | Who | Hears about |
 |---|---|
 | Leaders | A task to check, a suggested task, and a ticket that someone wants to use |
-| The person | Coins they got, a task that was sent back or given to them, the answer to their ticket, and a time limit that is almost up |
+| The person | Coins they got, a task that was sent back or given to them, the answer to their ticket, a claimed task that is almost due, and a time limit that is almost up |
 | Everyone | The group goal is reached, and the day's random task turned golden |
 
 - Nobody hears about what they did themselves, and nobody hears about every new task. A repeating task that is for one person stays quiet too, because it can show up at any hour.
-- Someone hears when they are added to a team. Everyone on it hears about their own coins, a task that was sent back, and a time limit.
-- The warning about a time limit comes when a quarter of the time is left, and at most an hour before the end.
+- Someone hears when they are added to a team. Everyone on it hears about their own coins, a task that was sent back, a due time, and a time limit.
+- The warnings about a due time and a time limit come when a quarter of the time is left, and at most an hour before the end. The time counts from when the person got the task. When the time limit ends first, only that one comes.
+- Nobody is reminded of a task that nobody claimed.
 - A golden task that is for one person is news only for that person.
 - A shared device can't turn them on, because whoever walks past would read them.
 - An iPhone or iPad only allows them for an app on its home screen, so the switch there says to do that first.

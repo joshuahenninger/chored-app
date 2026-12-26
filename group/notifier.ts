@@ -31,6 +31,7 @@ interface Waiting {
 const MOST_AT_ONCE = 8;
 const DAY = 86_400;
 const HOME = 'https://chored.app/';
+const minutesTo = (at: number) => Math.max(1, Math.round((at - Date.now()) / 60_000));
 
 /** Tells people what is about them, on the devices where they turned notifications on. */
 export class Notifier {
@@ -108,8 +109,14 @@ export class Notifier {
 
 	/** Tells whoever is on a task that it is about to go back to the board. */
 	warn(people: string[], title: string, until: number): void {
-		const minutes = Math.max(1, Math.round((until - Date.now()) / 60_000));
+		const minutes = minutesTo(until);
 		this.tell(people, `${countTime(minutes)} left`, `Finish ${title}, or it goes back on the board.`, minutes * 60);
+	}
+
+	/** Tells whoever is on a task that it is almost due. */
+	remind(people: string[], title: string, due: number): void {
+		const minutes = minutesTo(due);
+		this.tell(people, `Due in ${countTime(minutes)}`, `Don't forget: ${title}`, minutes * 60);
 	}
 
 	private everyone(role?: Role): string[] {

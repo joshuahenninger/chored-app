@@ -141,6 +141,51 @@ test('someone hears once that their time is almost up, with no page open', async
 	await quietly(() => family.lead('GET /group'));
 });
 
+const dueIn = (time: number) => new Date(Date.now() + time).toISOString();
+
+test('everyone on a task hears once that it is almost due, with no page open', async () => {
+	const task = await add({ due: dueIn(4 * HOUR), teamwork: { is: 'each' } });
+	const { you: dad } = await family.lead('GET /group');
+	await asSam('POST /tasks/claim', { task });
+	await asSam('POST /tasks/team', { task, people: [sam.id, dad.id] });
+	await heard(1);
+	await family.cloudflare.skipAhead(3 * HOUR - 1500);
+	// The runtime's alarm goes by the real clock, so a change has to set it again after the skip.
+	await family.lead('POST /settings', { checked: true, reward: 5, timeZone: 'UTC' });
+	expect(family.cloudflare.push.sent).toEqual([]);
+	await vi.waitFor(() => expect(family.cloudflare.push.sent).toHaveLength(2), { timeout: 5000 });
+	expect(family.cloudflare.push.sent.map(({ seconds }) => seconds)).toEqual([60 * 60, 60 * 60]);
+	const reminder = ['Due in 1 hour', "Don't forget: Dishes"];
+	expect((await heard(2)).sort()).toEqual([['Dad', ...reminder], ['Sam', ...reminder]]);
+	await family.cloudflare.skipAhead(3.5 * HOUR);
+	await quietly(() => family.lead('GET /group'));
+});
+
+test('nobody is reminded of a task that is unclaimed, done, or already overdue', async () => {
+	// A task without a reward never turns golden, which everyone would hear about.
+	await add({ title: 'Unclaimed', reward: 0, due: dueIn(4 * HOUR) });
+	const [done, late] = [await add({ title: 'Done', due: dueIn(4 * HOUR) }), await add({ title: 'Late', due: dueIn(-HOUR) })];
+	for (const task of [done, late]) await asSam('POST /tasks/claim', { task });
+	await asSam('POST /tasks/done', { task: done });
+	await heard(1);
+	await family.cloudflare.skipAhead(3.5 * HOUR);
+	await quietly(() => family.lead('GET /group'));
+});
+
+test('a reminder that comes too late is left out', async () => {
+	await asSam('POST /tasks/claim', { task: await add({ due: dueIn(4 * HOUR) }) });
+	await family.cloudflare.skipAhead(5 * HOUR);
+	await quietly(() => family.lead('GET /group'));
+});
+
+test('someone whose time runs out before a task is due hears only about that', async () => {
+	await asSam('POST /tasks/claim', { task: await add({ minutes: 240, due: dueIn(4.1 * HOUR) }) });
+	await family.cloudflare.skipAhead(3.5 * HOUR);
+	await family.lead('GET /group');
+	expect(await heard(1)).toEqual([['Sam', '30 minutes left', 'Finish Dishes, or it goes back on the board.']]);
+	await quietly(() => family.lead('GET /group'));
+});
+
 test('a device that stopped listening is marked, and gets a new address', async () => {
 	family.cloudflare.push.drop(samHears ?? '');
 	await family.lead('POST /coins', { person: sam.id, amount: 1, note: null });

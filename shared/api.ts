@@ -256,7 +256,7 @@ export interface PersonView {
 }
 
 /** What this version of the group Worker can do. It goes up with every change that the page can notice. */
-export const ABILITY = 9;
+export const ABILITY = 10;
 
 /** What a group shows whoever is asking. A later view has a higher `version`. */
 export type GroupView = { ability: number; version: number } & (

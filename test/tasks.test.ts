@@ -133,7 +133,7 @@ test('names bring back how they were last set up', async () => {
 	await add({ reward: 5 });
 	await family.cloudflare.skipAhead(MINUTE);
 	await add({ title: 'dishes', icon: '🍽️', note: 'Pans too', reward: 8, minutes: 30 });
-	expect((await family.lead('GET /group')).lead.remembered).toEqual([{ title: 'dishes', icon: '🍽️', note: 'Pans too', reward: 8, checked: true, minutes: 30, reserved: null }]);
+	expect((await family.lead('GET /group')).lead.remembered).toEqual([{ title: 'dishes', icon: '🍽️', note: 'Pans too', reward: 8, checked: true, minutes: 30, reserved: null, teamwork: null }]);
 });
 
 test('live pages get every change, and a disconnected one is told', async () => {

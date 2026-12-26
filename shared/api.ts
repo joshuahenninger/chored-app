@@ -33,14 +33,41 @@ export interface Device {
 	isThis: boolean;
 }
 
+/** Whoever claimed a task, and then the people on their team, in the order they were added. A group from before teamwork doesn't list any. */
+interface Doers {
+	by: string;
+	helpers?: string[];
+}
+
 export type TaskState =
 	/** Waiting for a leader to set its reward. */
 	| { is: 'suggested'; by: string }
 	| { is: 'open' }
 	/** `sentBack` is a leader's note when they sent it back. It is empty when they said nothing. */
-	| { is: 'claimed'; by: string; until: string | null; sentBack: string | null }
-	/** Waiting for a leader to check it. */
-	| { is: 'done'; by: string };
+	| ({ is: 'claimed'; until: string | null; sentBack: string | null } & Doers)
+	/** Waiting for a leader to check it. `shares` is what whoever claimed it said each person gets, when that is up to them. */
+	| ({ is: 'done'; shares?: Record<string, number> | null } & Doers);
+
+/** How people who do a task together are paid. */
+export type Teamwork =
+	/** Everyone gets the whole reward. */
+	| { is: 'each' }
+	/** Everyone gets the same whole number of coins, and `rest` says what happens to the few that are left over. */
+	| { is: 'split'; rest: Rest }
+	/** Whoever claimed it says how much each person gets when they finish it. A leader who checks it can change that. */
+	| { is: 'chosen' };
+
+/** Who gets the coins that a team can't split evenly. */
+export type Rest =
+	/** Everyone's share goes up to the next whole coin. */
+	| { is: 'up' }
+	/** Whoever claimed the task. */
+	| { is: 'claimant' }
+	/** Certain people. It passes over the ones who didn't help, and goes to whoever claimed the task when none of them did. */
+	| { is: 'people'; people: string[] }
+	/** Everyone gets all of it. */
+	| { is: 'everyone' }
+	| { is: 'nobody' };
 
 export interface Task {
 	id: string;
@@ -56,8 +83,10 @@ export interface Task {
 	due: string | null;
 	/** How long someone has after claiming it. */
 	minutes: number | null;
-	/** The only person who may claim it. */
+	/** The only person who may claim it. If it is for a team, they can still add anyone to it. */
 	reserved: string | null;
+	/** How a team is paid. Nothing, when only one person can do it. A group from before teamwork doesn't say. */
+	teamwork?: Teamwork | null;
 	state: TaskState;
 }
 
@@ -80,7 +109,7 @@ export type Schedule =
 	| { is: 'month'; day: number; at: string; due: string | null };
 
 /** A task as it was last set up, for filling in the next one. */
-export type RememberedTask = Pick<Task, 'title' | 'icon' | 'note' | 'reward' | 'checked' | 'minutes' | 'reserved'>;
+export type RememberedTask = Pick<Task, 'title' | 'icon' | 'note' | 'reward' | 'checked' | 'minutes' | 'reserved' | 'teamwork'>;
 
 /** A task that repeats. */
 export interface Template extends RememberedTask {
@@ -189,6 +218,8 @@ export interface FunView {
 
 /** What only a leader sees. */
 export interface LeaderView {
+	/** Whether a task can be for a team. A group from before teamwork doesn't say. */
+	hasTeamwork?: boolean;
 	devices: Device[];
 	settings: GroupSettings;
 	extras: Extras;

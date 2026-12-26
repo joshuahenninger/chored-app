@@ -7,6 +7,8 @@ export type Happening =
 	| 'task edited'
 	| 'task deleted'
 	| 'task claimed'
+	| 'task joined'
+	| 'task left'
 	| 'task given back'
 	| 'task ran out of time'
 	| 'task assigned'

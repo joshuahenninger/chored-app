@@ -1,4 +1,4 @@
-import type { Role } from '../shared/api.ts';
+import type { Role, Teamwork } from '../shared/api.ts';
 import { countCoins, countTime } from '../shared/words.ts';
 import type { Happened } from './history.ts';
 import { isPhoto } from './pictures.ts';
@@ -14,6 +14,7 @@ interface Details {
 	golden?: boolean;
 	checked?: boolean;
 	reserved?: string | null;
+	teamwork?: Teamwork | null;
 	said?: string;
 }
 
@@ -61,10 +62,11 @@ export class Notifier {
 
 	/** Tells whoever should know about something that just happened, except the person who did it. */
 	hear({ what, by, person, amount = 0, details = {} }: Happened): void {
-		const { title = '', icon, note, reward = 0, golden, checked, reserved, said }: Details = details;
+		const { title = '', icon, note, reward = 0, golden, checked, reserved, teamwork, said }: Details = details;
 		const it = icon && !isPhoto(icon) ? `${icon} ${title}` : title;
 		const pays = golden ? reward * 2 : reward;
 		const coins = (amount: number) => countCoins(amount, this.currency());
+		const job = () => (pays > 0 ? `${it}, for ${coins(pays)}${teamwork && teamwork.is !== 'each' ? ' to split' : ''}` : it);
 		const doer = () => (by ? this.records.person(by) : { name: '', role: 'leader' });
 		const tell = (people: (string | null | undefined)[], says: string, more: string) => this.tell(people.filter((id) => id !== by), says, more);
 
@@ -80,9 +82,11 @@ export class Notifier {
 			case 'task added':
 				// A repeating task shows up at any hour, and nobody just gave it to them.
 				if (!by || !reserved) return;
-				return tell([reserved], `${doer().name} gave you a task`, pays > 0 ? `${it}, for ${coins(pays)}` : it);
+				return tell([reserved], `${doer().name} gave you a task`, job());
 			case 'task assigned':
-				return tell([person], `${doer().name} gave you a task`, pays > 0 ? `${it}, for ${coins(pays)}` : it);
+				return tell([person], `${doer().name} gave you a task`, job());
+			case 'task joined':
+				return tell([person], `${doer().name} added you to a team`, job());
 			case 'task sent back':
 				return tell([person], 'Not finished yet', said ? `${it}: ${said}` : `${doer().name} sent back ${it}.`);
 			case 'task paid':
@@ -102,10 +106,10 @@ export class Notifier {
 		}
 	}
 
-	/** Tells someone that a task they claimed is about to go back to the board. */
-	warn(person: string | null, title: string, until: number): void {
+	/** Tells whoever is on a task that it is about to go back to the board. */
+	warn(people: string[], title: string, until: number): void {
 		const minutes = Math.max(1, Math.round((until - Date.now()) / 60_000));
-		this.tell([person], `${countTime(minutes)} left`, `Finish ${title}, or it goes back on the board.`, minutes * 60);
+		this.tell(people, `${countTime(minutes)} left`, `Finish ${title}, or it goes back on the board.`, minutes * 60);
 	}
 
 	private everyone(role?: Role): string[] {

@@ -58,6 +58,26 @@ main {
 		var(--band);
 }
 
+/* It hangs from behind the header. The stripes and the scallops share a width, and a red stripe is in the middle. */
+.awning {
+	--stripe: 2.625rem;
+	position: relative;
+	z-index: -1;
+	height: 4rem;
+	margin-top: -1.75rem;
+	filter: drop-shadow(0 0.25rem 0 rgb(23 48 79 / 14%));
+}
+
+.awning::before {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, light-dark(#ff6a4d, #c9472e) 50%, light-dark(#ffffff, #d5dfec) 0) calc(50% + var(--stripe) / 2) 0 / calc(var(--stripe) * 2) 100%;
+	mask:
+		linear-gradient(#000 0 0) 0 0 / 100% calc(100% - 1.25rem) no-repeat,
+		radial-gradient(50% 100% at 50% 0, #000 97%, transparent) 50% 100% / var(--stripe) 1.3125rem repeat-x;
+}
+
 h1,
 h2,
 h3,
@@ -570,6 +590,94 @@ legend {
 	border-bottom-width: 4px;
 	border-radius: 1.125rem;
 	background: var(--card);
+}
+
+.cards .list .ticket {
+	border-style: dashed;
+	border-bottom-width: 2px;
+}
+
+.shelf {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+	gap: 0.625rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.shelf li {
+	display: flex;
+	position: relative;
+	flex-direction: column;
+	align-items: center;
+	margin: 0;
+	padding: 0.75rem 0.625rem;
+	border: 2px solid var(--line);
+	border-bottom-width: 4px;
+	border-radius: 1.125rem;
+	line-height: 1.3;
+	text-align: center;
+	overflow-wrap: anywhere;
+	background: var(--card);
+}
+
+.shelf li > :nth-last-child(1 of :not(.tool, button, div)) {
+	margin-bottom: 0.5rem;
+}
+
+.shelf .icon,
+.wanted .icon {
+	width: 4.5rem;
+	height: 4.5rem;
+	margin-bottom: 0.25rem;
+	border-radius: 1.125rem;
+	font-size: 3.25rem;
+	background: none;
+}
+
+.shelf .coins .icon {
+	width: 1.375rem;
+	height: 1.375rem;
+	margin: 0;
+	border-radius: 0.375rem;
+	font-size: 1.125rem;
+}
+
+/* The prices line up along the bottom of a row, however long the names are. */
+.shelf li > button:not(.tool),
+.shelf li > div {
+	width: 100%;
+	margin: auto 0 0.25rem;
+}
+
+.shelf li > button:not(.tool) {
+	display: flex;
+	justify-content: center;
+	padding: 0.5rem;
+	font-size: 1.125rem;
+}
+
+.shelf .far > .icon {
+	opacity: 0.55;
+}
+
+.shelf progress {
+	display: block;
+	height: 0.75rem;
+	margin: 0.25rem 0;
+}
+
+.shelf .tool {
+	position: absolute;
+	top: 0.375rem;
+	right: 0.375rem;
+}
+
+.wanted {
+	display: grid;
+	justify-items: center;
+	text-align: center;
 }
 
 .cards .list .golden {

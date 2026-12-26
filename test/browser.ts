@@ -268,7 +268,7 @@ try {
 	await press(laptop, 'Add');
 	await press(phone, 'Store');
 	const movie = (page: Page) => page.getByRole('listitem').filter({ hasText: 'Pick the movie' });
-	await movie(phone).getByRole('button', { name: 'Buy' }).click();
+	await movie(phone).getByRole('button', { name: 'Buy Pick the movie for 6 coins' }).click();
 	await phone.getByText("It costs 6 coins. You'll have 2 left.").waitFor();
 	await shot(phone, 'buy');
 	await press(phone, 'Buy it');

@@ -1,5 +1,6 @@
 import { type FormEvent, useContext, useState } from 'react';
 import type { PersonView, StoreItem } from '../shared/api.ts';
+import { Buddy } from './Buddy.tsx';
 import { Coins, CurrencyContext } from './Coins.tsx';
 import { Icon } from './Face.tsx';
 import { type Act, Question, Sheet, TroubleNote } from './forms.tsx';
@@ -37,15 +38,12 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 
 	async function buy({ id, price }: StoreItem) {
 		const problem = await change('POST /items/buy', { item: id, price });
-		if (!problem) setBuying(undefined);
+		if (!problem) {
+			setBuying(undefined);
+			// The new ticket is at the top.
+			scrollTo(0, 0);
+		}
 		return problem;
-	}
-
-	/** Why this person can't buy an item now, if they can't. */
-	function obstacle({ price, stock, weekly, bought }: StoreItem): string | undefined {
-		if (stock === 0) return text.store.soldOut;
-		if (weekly !== null && bought >= weekly) return text.store.weekDone;
-		return coins < price ? text.store.toGo(price - coins) : undefined;
 	}
 
 	return (
@@ -56,7 +54,7 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 					<h2>{text.store.tickets}</h2>
 					<ul className="list">
 						{tickets.map(({ id, title, icon, note, isAsked, wasDeclined }) => (
-							<li key={id}>
+							<li key={id} className="ticket">
 								<Icon icon={icon} />
 								<div>
 									<strong>{title}</strong>
@@ -90,41 +88,26 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 						</button>
 					)}
 				</div>
-				{store.length === 0 && <p className="quiet">{lead ? text.store.emptyLeader : text.store.empty}</p>}
-				<ul className="list">
-					{store.map((item) => {
-						const { id, title, icon, note, price, stock, weekly, bought } = item;
-						const why = obstacle(item);
-						const limits = [stock ? text.store.left(stock) : '', weekly === null ? '' : text.store.weekly(bought, weekly)].filter(Boolean);
-						return (
-							<li key={id}>
-								<Icon icon={icon} />
-								<div>
-									<strong>{title}</strong>
-									{why && <small>{why}</small>}
-									{limits.length > 0 && <small>{limits.join(' · ')}</small>}
-									{note && <small className="note">{note}</small>}
-								</div>
-								<Coins amount={price} />
-								<div className="actions">
-									<button className="small go" disabled={why !== undefined} onClick={() => setBuying(item)}>
-										{text.store.buy}
-									</button>
-									{lead && (
-										<button className="tool" aria-label={text.people.edit} onClick={() => setOpen({ item })}>
-											<Symbol is="edit" />
-										</button>
-									)}
-								</div>
-							</li>
-						);
-					})}
+				{store.length === 0 && (
+					<div className="nothing">
+						<Buddy mood="asleep" size="9rem" hasBody />
+						<h3>{text.store.empty}</h3>
+						{lead && <p>{text.store.emptyLeader}</p>}
+					</div>
+				)}
+				<ul className="shelf">
+					{store.map((item) => (
+						<ShelfItem key={item.id} item={item} coins={coins} onBuy={() => setBuying(item)} onEdit={lead && (() => setOpen({ item }))} />
+					))}
 				</ul>
 			</section>
 
 			{buying && (
 				<Question title={text.store.buyTitle(buying.title)} yes={text.store.buyIt} onYes={() => buy(buying)} onClose={() => setBuying(undefined)}>
-					<p>{text.store.buyMeans(text.coins(buying.price, currency.name), coins - buying.price)}</p>
+					<div className="wanted">
+						<Icon icon={buying.icon} />
+						<p>{text.store.buyMeans(text.coins(buying.price, currency.name), coins - buying.price)}</p>
+					</div>
 				</Question>
 			)}
 			{open && (
@@ -142,6 +125,38 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 				</Sheet>
 			)}
 		</>
+	);
+}
+
+function ShelfItem({ item, coins, onBuy, onEdit }: { item: StoreItem; coins: number; onBuy: () => void; onEdit: (() => void) | undefined }) {
+	const { title, icon, note, price, stock, weekly, bought } = item;
+	const currency = useContext(CurrencyContext);
+	const gone = stock === 0 ? text.store.soldOut : weekly !== null && bought >= weekly ? text.store.weekDone : undefined;
+	const limits = [stock ? text.store.left(stock) : '', weekly === null ? '' : text.store.weekly(bought, weekly)].filter(Boolean);
+	const canBuy = !gone && coins >= price;
+	return (
+		<li className={canBuy ? undefined : 'far'}>
+			<Icon icon={icon} />
+			<strong>{title}</strong>
+			{!gone && limits.length > 0 && <small>{limits.join(' · ')}</small>}
+			{note && <small className="note">{note}</small>}
+			{canBuy ? (
+				<button aria-label={text.store.buyFor(title, text.coins(price, currency.name))} onClick={onBuy}>
+					<Coins amount={price} />
+				</button>
+			) : (
+				<div>
+					<Coins amount={price} />
+					{!gone && <progress max={price} value={coins} aria-label={text.store.saved} />}
+					<small>{gone ?? text.store.toGo(price - coins)}</small>
+				</div>
+			)}
+			{onEdit && (
+				<button className="tool" aria-label={text.people.editTitle(title)} onClick={onEdit}>
+					<Symbol is="edit" />
+				</button>
+			)}
+		</li>
 	);
 }
 

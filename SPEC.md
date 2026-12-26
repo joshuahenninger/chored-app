@@ -82,6 +82,8 @@ An entry keeps the names, the reward, and the task's other details as they were 
 2. When they select **Use it**, the ticket joins the leaders' list.
 3. A leader selects **Given**, says "not today" so the ticket goes back in the pocket, or refunds the coins.
 
+The store is a shelf under a striped awning, with a big picture of each item. The price is the button that buys it, and it asks first. An item that costs more than someone has shows how close they are instead.
+
 Leaders add the items and set the prices. An item can have a limited stock, a limit on how many each person can buy a week, or both. A week starts on Sunday.
 
 - A ticket keeps the item's name and price from when it was bought, even if a leader changes or deletes the item.

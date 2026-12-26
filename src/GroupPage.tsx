@@ -198,6 +198,7 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 				)}
 			</header>
 
+			{tab === 'store' && <div aria-hidden="true" className="awning" />}
 			<main className="home">
 				{lead && canUpdate && (
 					<section>

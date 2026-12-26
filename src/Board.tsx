@@ -20,7 +20,7 @@ const DAY = 86_400_000;
 type Open = { is: 'add' } | { is: 'edit' | 'sendBack' | 'assign' | 'team' | 'divide'; task: Task };
 
 export function Board({ view, change }: { view: PersonView; change: Change }) {
-	const { you, people, tasks, tickets, lead } = view;
+	const { you, people, tasks, tickets, lead, hasEqualTeams } = view;
 	const [open, setOpen] = useState<Open>();
 	const [trouble, setTrouble] = useState<Trouble>();
 	const [isBusy, setIsBusy] = useState(false);
@@ -64,6 +64,20 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 		if (divider === you.id) return text.team.youDivide;
 		if (divider || (reserved && reserved !== you.id)) return text.team.divides(nameOf(divider ?? reserved ?? ''));
 		return text.team.claimToDivide;
+	}
+	/** Whether this person can say that a task they are on is done. Finishing one that has to be divided is up to whoever claimed it. */
+	const canFinish = (task: Task) => isClaimant(task) || (hasEqualTeams && !isDivided(task));
+	/** What to ask this person about a team, and who stays on it whatever they pick. A helper can only add people. */
+	function askAboutTeam(task: Task) {
+		if (task.state.is === 'claimed' && isClaimant(task)) return { question: text.team.whoHelps, staying: [you.id] };
+		return lead ? { question: text.team.who, staying: [] } : { question: text.team.whoElse, staying: doersOf(task.state) };
+	}
+	/** Lets someone change the team they are on, when there is anyone to choose. */
+	function changeTeam(task: Task) {
+		if (!isClaimant(task) && (lead || !hasEqualTeams)) return changeWho(task);
+		const { staying } = askAboutTeam(task);
+		if (!task.teamwork || staying.length === people.length) return undefined;
+		return button(staying.length === doersOf(task.state).length ? text.board.addPeople : text.board.changeTeam, () => setOpen({ is: 'team', task }));
 	}
 	/** Lets a leader change who has a task. */
 	const changeWho = (task: Task) => lead && button(text.board.change, () => setOpen({ is: task.teamwork ? 'team' : 'assign', task }));
@@ -151,11 +165,9 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 						task,
 						task.state.is === 'claimed' && (
 							<>
-								{isClaimant(task) && button(text.board.done, () => (isDivided(task) ? setOpen({ is: 'divide', task }) : void act('POST /tasks/done', { task: task.id })), 'small go')}
-								{isClaimant(task)
-									? task.teamwork && people.length > 1 && button(doersOf(task.state).length > 1 ? text.board.changeTeam : text.board.addPeople, () => setOpen({ is: 'team', task }))
-									: changeWho(task)}
-								{button(isClaimant(task) ? text.board.giveBack : text.board.leave, () => void act('POST /tasks/give-back', { task: task.id }))}
+								{canFinish(task) && button(text.board.done, () => (isDivided(task) ? setOpen({ is: 'divide', task }) : void act('POST /tasks/done', { task: task.id })), 'small go')}
+								{changeTeam(task)}
+								{button(doersOf(task.state).length === 1 || (isClaimant(task) && !hasEqualTeams) ? text.board.giveBack : text.board.leave, () => void act('POST /tasks/give-back', { task: task.id }))}
 							</>
 						),
 						howMineGoes(task),
@@ -252,10 +264,10 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 					<TeamForm
 						task={now(open.task)}
 						people={people}
-						you={open.task.state.is === 'claimed' && isClaimant(open.task) ? you.id : undefined}
+						{...askAboutTeam(now(open.task))}
 						onSave={(team) => save('POST /tasks/team', { task: open.task.id, people: team })}
 					/>
-					{open.task.state.is === 'claimed' && !isClaimant(open.task) && (
+					{lead && open.task.state.is === 'claimed' && !isClaimant(open.task) && (
 						<button className="plain" onClick={() => void save('POST /tasks/assign', { task: open.task.id, person: null })}>
 							{text.board.backToBoard}
 						</button>

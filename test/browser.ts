@@ -11,7 +11,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 
 /** What the group says it can do, when the test pretends that it is an older one. */
 let pretendAbility: number | undefined;
-const aged = (text: string) => (pretendAbility ? text.replace(/"ability":\d+/, `"ability":${pretendAbility}`).replace(/"push":(null|"[^"]*"),/, '').replace('"hasTeamwork":true,', '').replace('"canSignOut":true,', '') : text);
+const aged = (text: string) => (pretendAbility ? text.replace(/"ability":\d+/, `"ability":${pretendAbility}`).replace(/"push":(null|"[^"]*"),/, '').replace('"hasTeamwork":true,', '').replace('"canSignOut":true,', '').replace('"hasEqualTeams":true,', '') : text);
 let addressExists = false;
 let approve = true;
 let challenge = '';
@@ -443,7 +443,7 @@ try {
 	await leaves(phone).getByText('6 stars').waitFor();
 	await leaves(laptop).getByText('Helping Sam.').waitFor();
 	await leaves(laptop).getByText('5 stars').waitFor();
-	assert.equal(await leaves(laptop).getByRole('button', { name: 'Done' }).count(), 0, 'whoever claimed it says when it is done');
+	await leaves(laptop).getByRole('button', { name: 'Done' }).waitFor();
 	await shot(phone, 'together');
 	await shot(laptop, 'helping');
 	await leaves(laptop).getByRole('button', { name: 'Leave' }).click();
@@ -472,6 +472,9 @@ try {
 	await press(phone, 'Save');
 	await leaves(phone).getByText('With Dad.').waitFor();
 	await leaves(phone).getByRole('button', { name: 'Done' }).click();
+	await leaves(laptop).getByText('Teamwork: Sam divides the reward').waitFor();
+	await leaves(laptop).getByRole('button', { name: 'Leave' }).waitFor();
+	assert.equal(await leaves(laptop).getByRole('button', { name: 'Done' }).count(), 0, 'whoever divides the reward says when it is done');
 	const shareOf = (page: Page, name: RegExp) => page.getByRole('dialog').getByRole('spinbutton', { name });
 	assert.deepEqual([await shareOf(phone, /Sam/).inputValue(), await shareOf(phone, /Dad/).inputValue()], ['6', '5'], 'it starts out as even as it can be');
 	await shareOf(phone, /Sam/).fill('8');
@@ -491,6 +494,41 @@ try {
 	await shot(laptop, 'amounts');
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
 	await phone.getByRole('status').filter({ hasText: 'You got 7 stars!' }).waitFor();
+
+	await press(laptop, 'Group');
+	await press(laptop, 'Add a person');
+	await laptop.getByLabel('Name').fill('Kim');
+	await laptop.getByRole('dialog').getByRole('button', { name: 'Add a person' }).click();
+	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+	await press(laptop, 'Board');
+	await press(laptop, 'Add a task');
+	await laptop.getByLabel('Task', { exact: true }).fill('Clean the garage');
+	await laptop.getByRole('spinbutton', { name: 'Reward' }).fill('9');
+	await laptop.getByText('More options').click();
+	await teamwork.selectOption('A team splits the reward');
+	await press(laptop, 'Add');
+	const garage = (page: Page) => page.getByRole('listitem').filter({ hasText: 'Clean the garage' });
+	await garage(laptop).getByRole('button', { name: 'Claim' }).click();
+	await garage(laptop).getByRole('button', { name: 'Add people' }).click();
+	await picks(laptop, 'Sam').click();
+	await press(laptop, 'Save');
+	await garage(phone).getByText('Helping Dad.').waitFor();
+	await shot(phone, 'helper');
+	await garage(phone).getByRole('button', { name: 'Add people' }).click();
+	await picks(phone, 'Kim').click();
+	assert.equal(await picks(phone, 'Dad').count(), 0, 'a helper can only add people');
+	assert.equal(await phone.getByText('Put it back on the board').count(), 0);
+	await shot(phone, 'helperAdds');
+	await press(phone, 'Save');
+	await garage(laptop).getByText('With Sam and Kim.').waitFor();
+	assert.equal(await garage(phone).getByRole('button', { name: 'Add people' }).count(), 0, 'nobody is left to add');
+	await garage(laptop).getByRole('button', { name: 'Leave' }).click();
+	await garage(phone).getByText('With Kim.').waitFor();
+	await garage(phone).getByRole('button', { name: 'Leave' }).waitFor();
+	await garage(phone).getByRole('button', { name: 'Done' }).click();
+	await garage(laptop).getByText('Done by Sam and Kim').waitFor();
+	await garage(laptop).getByRole('button', { name: 'Approve' }).click();
+	await garage(laptop).waitFor({ state: 'detached' });
 	await press(laptop, 'Group');
 
 	assert.equal(await phone.getByRole('button', { name: 'History' }).count(), 0, 'only leaders have the history');

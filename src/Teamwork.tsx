@@ -73,8 +73,17 @@ export function TeamworkFields({ teamwork, people, onChange }: { teamwork: Teamw
 	);
 }
 
-/** Changes who is on a team. Someone who changes their own team (`you`) isn't a choice, because they stay on it. */
-export function TeamForm({ task, people, you, onSave }: { task: Task; people: Person[]; you: string | undefined; onSave: Act<string[]> }) {
+interface TeamFormProps {
+	task: Task;
+	people: Person[];
+	/** Who can't be taken off the team here, so they aren't a choice. */
+	staying: string[];
+	question: string;
+	onSave: Act<string[]>;
+}
+
+/** Changes who is on a team. */
+export function TeamForm({ task, people, staying, question, onSave }: TeamFormProps) {
 	const team = doersOf(task.state);
 	// This keeps only what was tapped, so that someone who is added in the meantime stays on the team.
 	const [tapped, setTapped] = useState(new Map<string, boolean>());
@@ -84,10 +93,10 @@ export function TeamForm({ task, people, you, onSave }: { task: Task; people: Pe
 	return (
 		<>
 			<TroubleNote trouble={trouble} />
-			<p>{you ? text.team.whoHelps : text.team.who}</p>
+			<p>{question}</p>
 			<div className="tapFaces">
 				{people
-					.filter(({ id }) => id !== you)
+					.filter(({ id }) => !staying.includes(id))
 					.map(({ id, name, face }) => (
 						<button key={id} aria-pressed={isOn(id)} onClick={() => setTapped(new Map(tapped).set(id, !isOn(id)))}>
 							<Face face={face} />

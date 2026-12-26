@@ -303,6 +303,7 @@ export class Group extends DurableObject<Env> {
 					you: showPerson(person),
 					isShared: !isOwn(caller),
 					canSignOut: isOwn(caller),
+					hasEqualTeams: true,
 					// Someone who borrows a device doesn't see where its owner's notifications go.
 					push: isOwn(caller) ? device.push && (JSON.parse(device.push) as PushAddress).endpoint : null,
 					people,

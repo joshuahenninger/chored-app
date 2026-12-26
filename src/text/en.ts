@@ -518,9 +518,9 @@ export const en = {
 		youDivide: 'Teamwork: you divide the reward',
 		divides: (name: string) => `Teamwork: ${name} divides the reward`,
 		means: {
-			split: 'Whoever claims it picks who is on the team.',
-			each: 'Whoever claims it picks who is on the team, and each of them gets all of it.',
-			chosen: 'Whoever claims it picks who is on the team, and says who gets what when it is done. A leader who checks it can change that.',
+			split: 'Everyone on the team can add others, and say that it is done.',
+			each: 'Everyone on the team can add others, and each of them gets all of it.',
+			chosen: 'Everyone on the team can add others. Whoever claims it says who gets what when it is done. A leader who checks it can change that.',
 		},
 		uneven: "If it doesn't split evenly",
 		rests: {
@@ -540,6 +540,7 @@ export const en = {
 		whoGetsRest: 'Who gets the rest',
 		who: 'Who is doing it? Everyone you pick is on the team.',
 		whoHelps: 'Who is doing it with you?',
+		whoElse: 'Who else is doing it?',
 		divide: 'Who gets how much of the',
 		chose: 'The team chose these amounts. You can change them.',
 		left: (left: number) => (left === 0 ? 'That is all of it.' : left > 0 ? `${left.toLocaleString('en')} left. Nobody gets what is left.` : `That is ${(-left).toLocaleString('en')} too many.`),

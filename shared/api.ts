@@ -243,6 +243,8 @@ export interface PersonView {
 	isShared: boolean;
 	/** Whether this person can sign out and leave the device to everyone. A group from before that doesn't say. */
 	canSignOut?: boolean;
+	/** Whether everyone on a team can finish its task, add people, and leave it to the others. In a group from before that, only whoever claimed it can. */
+	hasEqualTeams?: boolean;
 	/**
 	 * Where this device gets notifications. Nothing, while they are off, and empty when its address stopped
 	 * working. A group from before notifications doesn't say.
@@ -259,7 +261,7 @@ export interface PersonView {
 }
 
 /** What this version of the group Worker can do. It goes up with every change that the page can notice. */
-export const ABILITY = 11;
+export const ABILITY = 12;
 
 /** What a group shows whoever is asking. A later view has a higher `version`. */
 export type GroupView = { ability: number; version: number } & (

@@ -1,4 +1,5 @@
 import type { RememberedTask, Settings, Task, TaskState } from '../shared/api.ts';
+import { sharesOf, worthOf } from '../shared/team.ts';
 import type { Coins } from './coins.ts';
 import type { Fun } from './fun.ts';
 import type { Happening, Happened, History } from './history.ts';
@@ -21,11 +22,17 @@ type TaskRow = {
 	minutes: number | null;
 	/** The only person who may claim it. */
 	reserved: string | null;
+	/** JSON that says how a team is paid. Nothing, when only one person can do it. */
+	teamwork: string | null;
 	/** The template that added it. */
 	template: string | null;
 	state: 'suggested' | 'open' | 'claimed' | 'done' | 'paid' | 'missed';
 	/** Who suggested it, claimed it, or did it, going by its state. */
 	person: string | null;
+	/** JSON with whoever is on their team, in the order they were added. Nothing, when nobody is. */
+	helpers: string | null;
+	/** JSON that says how much each person gets, when whoever claimed it chose that. */
+	shares: string | null;
 	claimed_at: number | null;
 	/** When a claim runs out. */
 	until: number | null;
@@ -70,10 +77,10 @@ export class Tasks {
 		this.coins = coins;
 		this.fun = fun;
 		sql.exec(TABLES);
-		addColumns(sql, 'tasks', { template: 'TEXT', claimed_at: 'INTEGER', icon: 'TEXT', golden: 'INTEGER NOT NULL DEFAULT 0', warn: 'INTEGER' });
+		addColumns(sql, 'tasks', { template: 'TEXT', claimed_at: 'INTEGER', icon: 'TEXT', golden: 'INTEGER NOT NULL DEFAULT 0', warn: 'INTEGER', teamwork: 'TEXT', helpers: 'TEXT', shares: 'TEXT' });
 		records.once('hasRemembered', () => {
 			const latest = sql.exec<TaskRow>("SELECT *, MAX(added) FROM tasks WHERE state != 'suggested' GROUP BY title COLLATE NOCASE").toArray();
-			for (const task of latest) this.remember({ ...task, checked: task.checked === 1 }, task.added);
+			for (const task of latest) this.remember(showTask(task), task.added);
 		});
 		records.once('hasDays', () => {
 			const done = sql.exec<{ person: string; done_at: number }>("SELECT person, done_at FROM tasks WHERE state IN ('done', 'paid') AND done_at IS NOT NULL").toArray();
@@ -104,8 +111,8 @@ export class Tasks {
 			});
 	}
 
-	private remember({ title, icon, note, reward, checked, minutes, reserved }: RememberedTask, at: number): void {
-		const details: RememberedTask = { title, icon, note, reward, checked, minutes, reserved };
+	private remember({ title, icon, note, reward, checked, minutes, reserved, teamwork = null }: RememberedTask, at: number): void {
+		const details: RememberedTask = { title, icon, note, reward, checked, minutes, reserved, teamwork };
 		this.sql.exec('INSERT OR REPLACE INTO remembered VALUES (?, ?, ?)', title, JSON.stringify(details), at);
 	}
 
@@ -146,26 +153,26 @@ export class Tasks {
 
 	suggest(title: string, note: string | null, by: string): void {
 		const id = crypto.randomUUID();
-		this.insert(id, { title, icon: null, note, ...this.settings(), golden: false, due: null, minutes: null, reserved: null }, 'suggested', by, null);
+		this.insert(id, { title, icon: null, note, ...this.settings(), golden: false, due: null, minutes: null, reserved: null, teamwork: null }, 'suggested', by, null);
 		this.note('task suggested', this.find(id, 'suggested'), { by });
 	}
 
 	private insert(id: string, details: TaskDetails, state: TaskRow['state'], person: string | null, template: string | null): void {
-		const { title, icon, note, reward, golden, checked, due, minutes, reserved } = details;
+		const { title, icon, note, reward, golden, checked, due, minutes, reserved, teamwork } = details;
 		this.sql.exec(
-			'INSERT INTO tasks (id, title, icon, note, reward, golden, checked, due, minutes, reserved, state, person, template, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-			...[id, title, icon, note, reward, golden ? 1 : 0, checked ? 1 : 0, due, minutes, reserved, state, person, template, Date.now()],
+			'INSERT INTO tasks (id, title, icon, note, reward, golden, checked, due, minutes, reserved, teamwork, state, person, template, added) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+			...[id, title, icon, note, reward, golden ? 1 : 0, checked ? 1 : 0, due, minutes, reserved, teamwork && JSON.stringify(teamwork), state, person, template, Date.now()],
 		);
 		if (state !== 'suggested') this.remember(details, Date.now());
 	}
 
 	/** Changes a task that nobody has claimed. A suggestion joins the board this way. */
 	edit(id: string, details: TaskDetails, by: string): void {
-		const { title, icon, note, reward, golden, checked, due, minutes, reserved } = details;
+		const { title, icon, note, reward, golden, checked, due, minutes, reserved, teamwork } = details;
 		const before = this.find(id, 'open', 'suggested');
 		this.sql.exec(
-			"UPDATE tasks SET title = ?, icon = ?, note = ?, reward = ?, golden = ?, checked = ?, due = ?, minutes = ?, reserved = ?, state = 'open', person = NULL WHERE id = ?",
-			...[title, icon, note, reward, golden ? 1 : 0, checked ? 1 : 0, due, minutes, reserved, id],
+			"UPDATE tasks SET title = ?, icon = ?, note = ?, reward = ?, golden = ?, checked = ?, due = ?, minutes = ?, reserved = ?, teamwork = ?, state = 'open', person = NULL WHERE id = ?",
+			...[title, icon, note, reward, golden ? 1 : 0, checked ? 1 : 0, due, minutes, reserved, teamwork && JSON.stringify(teamwork), id],
 		);
 		this.remember(details, Date.now());
 		this.note(before.state === 'suggested' ? 'task added' : 'task edited', this.find(id, 'open'), { by, person: before.person });
@@ -181,49 +188,79 @@ export class Tasks {
 		const task = this.find(id, 'open', 'claimed', 'done');
 		if (task.state !== 'open') throw new Refusal(task.person && task.person !== by ? { is: 'taken', by: this.records.person(task.person).name } : { is: 'changed' });
 		if (task.reserved && task.reserved !== by) throw new Refusal({ is: 'notAllowed' });
-		this.give(task, by, null, 'task claimed', by);
+		this.give(task, [by], null, 'task claimed', by);
 	}
 
 	/** Gives a task to a person, or back to the board. */
 	assign(id: string, person: string | null, by: string): void {
 		const task = this.find(id, 'open', 'claimed');
-		if (person) this.give(task, person, null, 'task assigned', by);
+		if (person) this.give(task, [person], null, 'task assigned', by);
 		else this.free(task, 'task freed', by);
 	}
 
-	giveBack(id: string, by: string): void {
-		this.free(this.findMine(id, by), 'task given back', by);
+	/** Changes who is on a team. Whoever claimed the task can until it is done, and a leader can until it pays. The ones who stay keep their order. */
+	setTeam(id: string, people: string[], { id: by, role }: PersonRow): void {
+		const task = this.find(id, 'claimed', 'done');
+		if (!task.teamwork) throw new Refusal({ is: 'changed' });
+		// Only a leader can give a task away, so whoever claimed it has to stay on it.
+		const isTheirs = task.state === 'claimed' && task.person === by && people.includes(by);
+		if (role !== 'leader' && !isTheirs) throw new Refusal({ is: 'notAllowed' });
+		const before = teamOf(task);
+		const added = people.filter((person) => !before.includes(person));
+		const after = this.saveTeam(task, [...before.filter((person) => people.includes(person)), ...added]);
+		for (const person of before.filter((person) => !people.includes(person))) {
+			if (task.done_at) this.fun.dropDay(person, task.done_at);
+			this.note('task left', task, { by, person });
+		}
+		for (const person of added) {
+			if (task.done_at) this.fun.addDay(person, task.done_at);
+			this.note('task joined', after, { by, person });
+		}
 	}
 
-	/** Finishes a claimed task. It pays now, unless a leader has to check it. */
-	finish(id: string, { id: by, role }: PersonRow): void {
-		this.findMine(id, by);
+	/** Takes a person off a claimed task. When they are the one who claimed it, it goes back to the board for everyone. */
+	giveBack(id: string, by: string): void {
+		const task = this.findMine(id, by);
+		if (task.person === by) this.free(task, 'task given back', by);
+		else this.leave(task, by, by);
+	}
+
+	/**
+	 * Finishes a claimed task, for everyone on it. It pays now, unless a leader has to check it.
+	 * `said` is what each person gets, for a task where whoever claimed it chooses that.
+	 */
+	finish(id: string, said: Map<string, number> | undefined, { id: by, role }: PersonRow): void {
+		const claimed = this.findMine(id, by);
+		if (claimed.person !== by) throw new Refusal({ is: 'notAllowed' });
 		const now = Date.now();
-		this.sql.exec("UPDATE tasks SET state = 'done', done_at = ?, until = NULL, sent_back = NULL WHERE id = ?", now, id);
-		this.fun.addDay(by, now);
-		const task = this.find(id, 'done');
+		const task: TaskRow = { ...claimed, state: 'done', done_at: now, until: null, sent_back: null, shares: divide(claimed, said) };
+		if (!sharesOf(showTask(task))) throw new Refusal({ is: 'changed' });
+		this.sql.exec("UPDATE tasks SET state = 'done', done_at = ?, until = NULL, sent_back = NULL, shares = ? WHERE id = ?", now, task.shares, id);
+		for (const person of teamOf(task)) this.fun.addDay(person, now);
 		this.note('task done', task, { by });
 		// A leader could approve their own task anyway.
 		if (!task.checked || role === 'leader') this.pay(task, by);
 	}
 
-	approve(id: string, by: string): void {
-		this.pay(this.find(id, 'done'), by);
+	/** Pays for a finished task. `said` changes what each person gets, for a task where whoever claimed it chose that. */
+	approve(id: string, said: Map<string, number> | undefined, by: string): void {
+		const task = this.find(id, 'done');
+		this.pay({ ...task, shares: divide(task, said) }, by);
 	}
 
 	sendBack(id: string, note: string | null, by: string): void {
 		const task = this.find(id, 'done');
-		if (!task.person) return;
-		if (task.done_at) this.fun.dropDay(task.person, task.done_at);
-		this.give(task, task.person, note ?? '', 'task sent back', by);
+		const team = teamOf(task);
+		for (const person of team) if (task.done_at) this.fun.dropDay(person, task.done_at);
+		this.give(task, team, note ?? '', 'task sent back', by);
 	}
 
-	/** Returns everything a person has in hand to the board. */
+	/** Takes a person off everything they have in hand. */
 	freeAllOf(person: string, by: string): void {
-		const theirs = this.sql.exec<TaskRow>("SELECT * FROM tasks WHERE person = ? AND state IN ('suggested', 'claimed', 'done')", person).toArray();
-		for (const task of theirs) {
-			if (task.state === 'suggested') this.remove(task.id, by);
-			else this.free(task, 'task freed', by);
+		const inHand = this.sql.exec<TaskRow>("SELECT * FROM tasks WHERE state IN ('suggested', 'claimed', 'done')").toArray();
+		for (const task of inHand) {
+			if (task.state === 'suggested' && task.person === person) this.remove(task.id, by);
+			else if (teamOf(task).includes(person)) this.leave(task, person, by);
 		}
 		this.sql.exec("UPDATE tasks SET reserved = NULL WHERE reserved = ? AND state IN ('open', 'claimed', 'done')", person);
 	}
@@ -236,10 +273,11 @@ export class Tasks {
 	}
 
 	/** The claims that are about to run out. Each one comes up once. */
-	takeWarnings(): { person: string | null; title: string; until: number }[] {
+	takeWarnings(): { people: string[]; title: string; until: number }[] {
 		return this.sql
-			.exec<{ person: string | null; title: string; until: number }>("UPDATE tasks SET warn = NULL WHERE state = 'claimed' AND warn <= ? RETURNING person, title, until", Date.now())
-			.toArray();
+			.exec<TaskRow & { until: number }>("UPDATE tasks SET warn = NULL WHERE state = 'claimed' AND warn <= ? RETURNING *", Date.now())
+			.toArray()
+			.map((task) => ({ people: teamOf(task), title: task.title, until: task.until }));
 	}
 
 	/** When the next claim runs out, or is about to. */
@@ -255,47 +293,88 @@ export class Tasks {
 
 	private findMine(id: string, person: string): TaskRow {
 		const task = this.find(id, 'claimed');
-		if (task.person !== person) throw new Refusal({ is: 'changed' });
+		if (!teamOf(task).includes(person)) throw new Refusal({ is: 'changed' });
 		return task;
 	}
 
-	private give(task: TaskRow, person: string, sentBack: string | null, what: Happening, by: string): void {
+	/** Saves who is on a task that someone has, and returns it as it is now. */
+	private saveTeam(task: TaskRow, team: string[]): TaskRow {
+		const [person = null, ...helpers] = team;
+		const after = { ...task, person, helpers: helpers.length > 0 ? JSON.stringify(helpers) : null };
+		this.sql.exec('UPDATE tasks SET person = ?, helpers = ? WHERE id = ?', after.person, after.helpers, task.id);
+		return after;
+	}
+
+	/** Takes a person off a task. It goes back to the board when nobody else is on it. */
+	private leave(task: TaskRow, person: string, by: string): void {
+		const others = teamOf(task).filter((other) => other !== person);
+		if (others.length === 0) return this.free(task, 'task freed', by);
+		this.saveTeam(task, others);
+		this.note('task left', task, { by, person });
+	}
+
+	private give(task: TaskRow, team: string[], sentBack: string | null, what: Happening, by: string): void {
 		const now = Date.now();
 		const until = task.minutes ? now + task.minutes * MINUTE : null;
 		const warn = until && task.minutes ? until - Math.min(LONGEST_WARNING, task.minutes / 4) * MINUTE : null;
 		// A task that was sent back keeps the time it was first claimed.
 		const claimedAt = sentBack === null ? now : task.claimed_at;
-		this.sql.exec("UPDATE tasks SET state = 'claimed', person = ?, claimed_at = ?, until = ?, warn = ?, sent_back = ?, done_at = NULL WHERE id = ?", ...[person, claimedAt, until, warn, sentBack, task.id]);
-		this.note(what, task, { by, person }, sentBack ? { said: sentBack } : {});
+		this.sql.exec("UPDATE tasks SET state = 'claimed', claimed_at = ?, until = ?, warn = ?, sent_back = ?, done_at = NULL, shares = NULL WHERE id = ?", ...[claimedAt, until, warn, sentBack, task.id]);
+		const given = this.saveTeam(task, team);
+		for (const person of team) this.note(what, given, { by, person }, sentBack ? { said: sentBack } : {});
 	}
 
 	private free(task: TaskRow, what: Happening, by: string | null): void {
-		this.sql.exec("UPDATE tasks SET state = 'open', person = NULL, claimed_at = NULL, until = NULL, sent_back = NULL, done_at = NULL WHERE id = ?", task.id);
+		this.sql.exec("UPDATE tasks SET state = 'open', person = NULL, helpers = NULL, claimed_at = NULL, until = NULL, sent_back = NULL, done_at = NULL, shares = NULL WHERE id = ?", task.id);
 		this.note(what, task, { by });
 	}
 
 	private pay(task: TaskRow, by: string): void {
-		const amount = task.golden ? task.reward * 2 : task.reward;
-		if (task.person) this.coins.add(task.person, amount, 'task', task.id);
-		this.fun.addToGoal(amount, by);
-		this.sql.exec("UPDATE tasks SET state = 'paid' WHERE id = ?", task.id);
-		this.note('task paid', task, { by, amount });
+		const shares = sharesOf(showTask(task));
+		if (!shares) throw new Refusal({ is: 'changed' });
+		// The same source can't pay twice, so each person on a team has one of their own.
+		for (const [person, amount] of shares) this.coins.add(person, amount, 'task', task.teamwork ? `${task.id}:${person}` : task.id);
+		this.fun.addToGoal(sum(shares), by);
+		this.sql.exec("UPDATE tasks SET state = 'paid', shares = ? WHERE id = ?", task.shares, task.id);
+		for (const [person, amount] of shares) this.note('task paid', task, { by, person, amount });
 	}
 
 	/** Records what happened to a task, with the task as it was. */
 	private note(what: Happening, task: TaskRow, happened: Omit<Happened, 'what' | 'about' | 'details'>, more: object = {}): void {
-		const { id, title, icon, note, reward, golden, checked, due, minutes, reserved, template, person, claimed_at, done_at } = task;
-		const details = { title, icon, note, reward, golden: golden === 1, checked: checked === 1, due: time(due), minutes, reserved, template, claimedAt: time(claimed_at), doneAt: time(done_at), ...more };
-		this.history.add({ what, about: id, person, ...happened, details });
+		const { title, icon, note, reward, golden, checked, due, minutes, reserved, teamwork } = showTask(task);
+		const about = { person: task.person, ...happened };
+		const helpers = teamOf(task).filter((other) => other !== about.person).map((other) => this.records.person(other).name);
+		const details = { title, icon, note, reward, golden, checked, due, minutes, reserved, teamwork, helpers, template: task.template, claimedAt: time(task.claimed_at), doneAt: time(task.done_at), ...more };
+		this.history.add({ what, about: task.id, ...about, details });
 	}
 }
 
+const sum = (shares: Map<string, number>) => [...shares.values()].reduce((sum, amount) => sum + amount, 0);
 const time = (at: number | null) => (at === null ? null : new Date(at).toISOString());
 
-function showTask({ id, title, icon, note, reward, golden, checked, due, minutes, reserved, state, person, until, sent_back }: TaskRow): Task {
-	const by = person ?? '';
+/** Whoever claimed a task or did it, and then their team in the order they were added. */
+function teamOf({ state, person, helpers }: TaskRow): string[] {
+	if (state === 'suggested' || !person) return [];
+	return helpers ? [person, ...JSON.parse(helpers)] : [person];
+}
+
+/** What each person on a task gets, as JSON. Whatever someone says has to cover the whole team, and can't be more than the task pays. */
+function divide(task: TaskRow, said: Map<string, number> | undefined): string | null {
+	const team = teamOf(task);
+	const shown = showTask(task);
+	if (!said || shown.teamwork?.is !== 'chosen') return task.shares;
+	if (said.size !== team.length || !team.every((person) => said.has(person))) throw new Refusal({ is: 'changed' });
+	if (sum(said) > worthOf(shown)) throw new Refusal({ is: 'input' });
+	return JSON.stringify(Object.fromEntries(said));
+}
+
+function showTask(task: TaskRow): Task {
+	const { id, title, icon, note, reward, golden, checked, due, minutes, reserved, state, person, until, sent_back } = task;
+	const [by = '', ...helpers] = teamOf(task);
 	let shown: TaskState = { is: 'open' };
-	if (state === 'claimed') shown = { is: 'claimed', by, until: time(until), sentBack: sent_back };
-	if (state === 'suggested' || state === 'done') shown = { is: state, by };
-	return { id, title, icon, note, reward, golden: golden === 1, checked: checked === 1, due: time(due), minutes, reserved, state: shown };
+	if (state === 'claimed') shown = { is: 'claimed', by, helpers, until: time(until), sentBack: sent_back };
+	if (state === 'done') shown = { is: 'done', by, helpers, shares: task.shares && JSON.parse(task.shares) };
+	if (state === 'suggested') shown = { is: 'suggested', by: person ?? '' };
+	const teamwork = task.teamwork && JSON.parse(task.teamwork);
+	return { id, title, icon, note, reward, golden: golden === 1, checked: checked === 1, due: time(due), minutes, reserved, teamwork, state: shown };
 }

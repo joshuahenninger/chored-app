@@ -17,7 +17,7 @@ const SECRET_FACTS = ['usedKey', 'pushKey'];
 /** The columns that hold a moment. */
 const TIMES = ['added', 'at', 'removed', 'seen', 'due', 'until', 'warn', 'claimed_at', 'done_at', 'next', 'next_due', 'latest', 'bought', 'asked', 'reached', 'ended'];
 /** The columns that hold JSON. */
-const NESTED = ['details', 'schedule'];
+const NESTED = ['details', 'schedule', 'teamwork', 'helpers', 'shares'];
 const DAY = 86_400_000;
 
 function readable(column: string, value: SqlStorageValue): unknown {

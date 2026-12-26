@@ -5,7 +5,7 @@ import { Coins } from './coins.ts';
 import { exportAll } from './export.ts';
 import { Fun } from './fun.ts';
 import { History } from './history.ts';
-import { type Input, orNull, readAbout, readAmount, readData, readExtras, readFace, readGoal, readId, readItem, readName, readNote, readPin, readPrice, readPushAddress, readRole, readSettings, readTask, readTemplate, readTimeZone, readTitle } from './input.ts';
+import { type Input, orNull, readAbout, readAmount, readData, readExtras, readFace, readGoal, readId, readIds, readItem, readName, readNote, readPin, readPrice, readPushAddress, readRole, readSettings, readShares, readTask, readTemplate, readTimeZone, readTitle, type TaskDetails } from './input.ts';
 import { Notifier } from './notifier.ts';
 import { Pictures } from './pictures.ts';
 import type { PushAddress } from './push.ts';
@@ -137,12 +137,13 @@ const ROUTES: Record<string, Route> = {
 	'POST /tasks/edit': leader((group, input, by) => group.tasks.edit(taskId(input), group.known(readTask(input)), by.id)),
 	'POST /tasks/remove': leader((group, input, by) => group.tasks.remove(taskId(input), by.id)),
 	'POST /tasks/assign': leader((group, input, by) => group.tasks.assign(taskId(input), orNull(input, 'person', () => group.records.person(readId(input, 'person')).id), by.id)),
-	'POST /tasks/approve': leader((group, input, by) => group.tasks.approve(taskId(input), by.id)),
+	'POST /tasks/approve': leader((group, input, by) => group.tasks.approve(taskId(input), readShares(input), by.id)),
 	'POST /tasks/send-back': leader((group, input, by) => group.tasks.sendBack(taskId(input), readNote(input), by.id)),
 	'POST /tasks/suggest': only('person', (group, { person }, input) => group.tasks.suggest(readTitle(input), readNote(input), person.id)),
 	'POST /tasks/claim': only('person', (group, { person }, input) => group.tasks.claim(taskId(input), person.id)),
 	'POST /tasks/give-back': only('person', (group, { person }, input) => group.tasks.giveBack(taskId(input), person.id)),
-	'POST /tasks/done': only('person', (group, { person }, input) => group.tasks.finish(taskId(input), person)),
+	'POST /tasks/team': only('person', (group, { person }, input) => group.tasks.setTeam(taskId(input), readIds(input, 'people').map((id) => group.records.person(id).id), person)),
+	'POST /tasks/done': only('person', (group, { person }, input) => group.tasks.finish(taskId(input), readShares(input), person)),
 };
 
 /** The protocol that a live page asks for. */
@@ -264,7 +265,7 @@ export class Group extends DurableObject<Env> {
 		const didRepeat = this.templates.run();
 		const didTurnGolden = this.fun.isGoldenTime() && this.tasks.turnGolden();
 		const almostUp = this.tasks.takeWarnings();
-		for (const { person, title, until } of almostUp) this.notifier.warn(person, title, until);
+		for (const { people, title, until } of almostUp) this.notifier.warn(people, title, until);
 		return didExpire || didRepeat || didTurnGolden || almostUp.length > 0;
 	}
 
@@ -301,6 +302,7 @@ export class Group extends DurableObject<Env> {
 				};
 				if (person.role !== 'leader') return view;
 				const lead: LeaderView = {
+					hasTeamwork: true,
 					devices: this.records.devices(device.id),
 					settings: { ...this.tasks.settings(), timeZone: this.timeZone() },
 					extras: this.fun.extras(),
@@ -395,9 +397,11 @@ export class Group extends DurableObject<Env> {
 		this.records.setActing(device.id, id, now + STAY);
 	}
 
-	/** Makes sure that the person a task is for is in the group. */
-	known<Details extends { reserved: string | null }>(details: Details): Details {
-		if (details.reserved) this.records.person(details.reserved);
+	/** Makes sure that the people a task names are in the group. */
+	known<Details extends Pick<TaskDetails, 'reserved' | 'teamwork'>>(details: Details): Details {
+		const { reserved, teamwork } = details;
+		if (reserved) this.records.person(reserved);
+		if (teamwork?.is === 'split' && teamwork.rest.is === 'people') for (const id of teamwork.rest.people) this.records.person(id);
 		return details;
 	}
 

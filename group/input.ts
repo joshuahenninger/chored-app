@@ -1,5 +1,5 @@
 import { firstEmoji } from '../shared/emoji.ts';
-import type { Extras, Goal, GroupSettings, Role, Schedule, Settings, StoreItem, Template } from '../shared/api.ts';
+import type { Extras, Goal, GroupSettings, Rest, Role, Schedule, Settings, StoreItem, Teamwork, Template } from '../shared/api.ts';
 import { isPhoto } from './pictures.ts';
 import type { PushAddress } from './push.ts';
 import { Refusal } from './refusal.ts';
@@ -27,6 +27,12 @@ function readYesNo(input: Input, field: string): boolean {
 	return value;
 }
 
+function readInside(input: Input, field: string): Input {
+	const value = input[field];
+	if (typeof value !== 'object' || !value) throw new Refusal({ is: 'input' });
+	return value as Input;
+}
+
 /** Reads a field that may be null. */
 export function orNull<Value>(input: Input, field: string, readValue: () => Value): Value | null {
 	return input[field] === null ? null : readValue();
@@ -44,6 +50,13 @@ export const readRole = (input: Input) => read(input, 'role', /^(leader|member)$
 export const readPin = (input: Input) => read(input, 'pin', /^\d{4}$/);
 export const readAbout = (input: Input) => read(input, 'about', /^.{1,60}$/u);
 export const readId = (input: Input, field: string) => read(input, field, /^[\w-]{1,64}$/);
+/** Reads a list of at least one id. */
+export function readIds(input: Input, field: string): string[] {
+	const ids = input[field];
+	if (!Array.isArray(ids) || ids.length === 0) throw new Refusal({ is: 'input' });
+	return [...new Set(ids.map((id) => readId({ id }, 'id')))];
+}
+
 /** The services that browsers get their notifications from. A group sends nothing anywhere else. */
 const PUSH_SERVICE = /^https:\/\/(fcm\.googleapis|([\w-]+\.)+(google|push\.apple|push\.services\.mozilla|notify\.windows))\.com\/\S{1,1000}$/;
 
@@ -82,6 +95,16 @@ export interface TaskDetails extends Settings {
 	due: number | null;
 	minutes: number | null;
 	reserved: string | null;
+	teamwork: Teamwork | null;
+}
+
+function readTeamwork(input: Input): Teamwork {
+	const teamwork = readInside(input, 'teamwork');
+	const how = read(teamwork, 'is', /^(each|split|chosen)$/) as Teamwork['is'];
+	if (how !== 'split') return { is: how };
+	const rest = readInside(teamwork, 'rest');
+	const is = read(rest, 'is', /^(up|claimant|people|everyone|nobody)$/) as Rest['is'];
+	return { is: 'split', rest: is === 'people' ? { is, people: readIds(rest, 'people') } : { is } };
 }
 
 export function readTask(input: Input): TaskDetails {
@@ -94,7 +117,15 @@ export function readTask(input: Input): TaskDetails {
 		due: orNull(input, 'due', () => readTime(input, 'due')),
 		minutes: orNull(input, 'minutes', () => readWhole(input, 'minutes', WEEK_OF_MINUTES)),
 		reserved: orNull(input, 'reserved', () => readId(input, 'reserved')),
+		teamwork: 'teamwork' in input ? orNull(input, 'teamwork', () => readTeamwork(input)) : null,
 	};
+}
+
+/** Reads how many coins each person gets, by their id, if anyone said so. */
+export function readShares(input: Input): Map<string, number> | undefined {
+	if (!('shares' in input)) return undefined;
+	const shares = readInside(input, 'shares');
+	return new Map(Object.keys(shares).map((person) => [person, readWhole(shares, person, MOST_COINS * 2)]));
 }
 
 export type ItemDetails = Omit<StoreItem, 'id' | 'bought'>;
@@ -113,10 +144,9 @@ export function readItem(input: Input): ItemDetails {
 }
 
 export function readExtras(input: Input): Extras {
-	const { currency } = input;
-	if (typeof currency !== 'object' || !currency) throw new Refusal({ is: 'input' });
+	const currency = readInside(input, 'currency');
 	const [celebrates, hasGolden, hasStreaks, hasLeaderboard] = ['celebrates', 'hasGolden', 'hasStreaks', 'hasLeaderboard'].map((field) => readYesNo(input, field)) as [boolean, boolean, boolean, boolean];
-	return { currency: { name: read(currency as Input, 'name', /^.{1,20}$/u), icon: readIcon(currency as Input) }, celebrates, hasGolden, hasStreaks, hasLeaderboard };
+	return { currency: { name: read(currency, 'name', /^.{1,20}$/u), icon: readIcon(currency) }, celebrates, hasGolden, hasStreaks, hasLeaderboard };
 }
 
 export type GoalDetails = Pick<Goal, 'title' | 'icon' | 'amount'>;
@@ -152,9 +182,7 @@ export function readTimeZone(input: Input): string {
 const readClock = (input: Input, field: string) => read(input, field, /^([01]\d|2[0-3]):[0-5]\d$/);
 
 function readSchedule(input: Input): Schedule {
-	const given = input.schedule;
-	if (typeof given !== 'object' || !given) throw new Refusal({ is: 'input' });
-	const schedule = given as Input;
+	const schedule = readInside(input, 'schedule');
 	const at = readClock(schedule, 'at');
 	const due = orNull(schedule, 'due', () => readClock(schedule, 'due'));
 	if (due !== null && due <= at) throw new Refusal({ is: 'input' });
@@ -171,7 +199,7 @@ function readSchedule(input: Input): Schedule {
 	return { is: 'week', days: [...new Set<number>(days)].sort(), every, from, at, due };
 }
 
-export type TemplateDetails = Omit<Template, 'id' | 'next'>;
+export type TemplateDetails = Omit<Template, 'id' | 'next' | 'teamwork'> & Pick<TaskDetails, 'teamwork'>;
 
 export function readTemplate(input: Input): TemplateDetails {
 	const { due: _, golden: __, ...details } = readTask({ ...input, due: null });

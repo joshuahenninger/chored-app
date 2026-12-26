@@ -16,14 +16,14 @@
 - `group/` is the Worker that each group runs in its leader's account. It enforces every rule, so check the person there and never only in the page.
   - `group.ts` has the rules. Each entry in `ROUTES` says who may use it. `tasks.ts` has the board, `store.ts` has the items and tickets, `coins.ts` has the coins, `fun.ts` has the extras, `pictures.ts` has the photos, `records.ts` has the people and devices, and `input.ts` checks what a request sent.
   - `schedule.ts` works out when a repeating task is next, and `templates.ts` adds it to the board. `tables.ts` adds columns to a table that a group already has.
-  - `history.ts` records everything that happens. Record every new kind of change there, with names and amounts as they are at that moment. Never edit an entry or rename a kind, because later features read the old ones. `SHOWN` picks what leaders see.
+  - `history.ts` records everything that happens. Record every new kind of change there, with names and amounts as they are at that moment. Never edit an entry or rename a kind, because later features read the old ones. When everyone on a team should hear about something, add an entry for each of them. `SHOWN` picks what leaders see.
   - `notifier.ts` decides who hears about what and has the words. It listens to `history.ts`, so a new kind of change buzzes nobody until it has a case there. `push.ts` encrypts and signs. Send only from the group's alarm, because the free plan gives each request little processor time.
   - `export.ts` makes the file for **Download everything**. Add every new table to it, or leave the table out on purpose. Never put a PIN, a secret, or an invite in it.
   - Every change shows the whole group again to every open page, and the free plan limits how many rows are read a day. Never read all of a table that keeps growing. Keep a total or a short list as things happen.
   - Hash first, and then check and save without an `await` between them. That is what keeps two requests at once from both winning.
 - `installer/` is the Worker that puts it there. Cloudflare's API refuses calls from web pages, so the page can't do it alone. Never store or log the token it is given.
 - `tools/publishInstaller.ts` puts the installer in Chored's Cloudflare account. Publish it before a page that expects a new `ABILITY`, or leaders are offered an update that changes nothing.
-- `shared/` is what they send each other.
+- `shared/` is what they send each other. `team.ts` works out what each person on a team gets. The page shows it and the group pays it, so never work it out anywhere else.
 - `test/fakeCloudflare.ts` runs the real installer and the real group Worker in Cloudflare's local runtime. `test/pushService.ts` stands in for the push services, and opens every message the way a browser does.
 
 Groups update only when their leader sets up again. The page must keep working with the group Workers that are already out there. Raise `ABILITY` in `shared/api.ts` with every change to the group Worker, and leaders are offered an update. Raise `NEEDED` in `src/setup.ts` only when the page can't work with an older group, because that locks everyone out until a leader updates. Add a new column with `addColumns`, for the groups that already have the table.

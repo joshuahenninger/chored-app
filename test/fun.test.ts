@@ -45,7 +45,7 @@ test('a golden task pays double, and stays golden when someone gives it back', a
 	await call(phone, 'POST /tasks/claim', { task });
 	await call(phone, 'POST /tasks/done', { task });
 	expect((await samNow()).coins).toBe(14);
-	expect((await call(phone, 'GET /history')).body).toMatchObject([{ amount: 14 }]);
+	expect((await call(family.dad, 'GET /history')).body).toMatchObject([{ amount: 14 }]);
 	expect((await family.lead('GET /group')).lead.remembered[0]).toMatchObject({ reward: 7 });
 });
 

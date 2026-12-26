@@ -120,7 +120,7 @@ export interface Ticket {
 	wasDeclined: boolean;
 }
 
-/** Something that moved coins or finished a task or a ticket. */
+/** Something that moved coins or finished a task or a ticket. Only leaders see these. */
 export interface HistoryEntry {
 	id: number;
 	/** For a task, when it was finished and not when it was checked. */
@@ -206,7 +206,7 @@ export interface PersonView {
 }
 
 /** What this version of the group Worker can do. It goes up with every change that the page can notice. */
-export const ABILITY = 8;
+export const ABILITY = 9;
 
 /** What a group shows whoever is asking. A later view has a higher `version`. */
 export type GroupView = { ability: number; version: number } & (

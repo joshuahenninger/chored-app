@@ -19,7 +19,7 @@ const MOVIE = { title: 'Pick the movie', icon: '🍿', note: null, price: 10, st
 
 const call = (secret: string, route: string, input?: object) => family.call(secret, route, input);
 const samNow = async () => (await call(phone, 'GET /group')).body;
-const history = async (secret = family.dad): Promise<HistoryEntry[]> => (await call(secret, 'GET /history')).body;
+const history = async (): Promise<HistoryEntry[]> => (await call(family.dad, 'GET /history')).body;
 const pay = (amount: number, note: string | null = null) => family.lead('POST /coins', { person: sam.id, amount, note });
 const buy = (item: string, price = 10) => call(phone, 'POST /items/buy', { item, price });
 
@@ -138,7 +138,7 @@ test('a leader cannot take more coins than a person has', async () => {
 	expect((await pay(-5)).lead.coins[sam.id]).toBe(0);
 });
 
-test('history shows purchases, tickets and gifts to the person and to leaders', async () => {
+test('history shows purchases, tickets and gifts', async () => {
 	const item = await stock();
 	await pay(20, 'Great report card');
 	const ticket = (await buy(item)).body.tickets[0].id;
@@ -147,15 +147,13 @@ test('history shows purchases, tickets and gifts to the person and to leaders', 
 	const other = (await buy(item)).body.tickets[0].id;
 	await family.lead('POST /tickets/refund', { ticket: other });
 
-	const entries = await history(phone);
-	expect(entries.map(({ is, title, by, amount }) => [is, title, by, amount])).toEqual([
+	expect((await history()).map(({ is, title, by, amount }) => [is, title, by, amount])).toEqual([
 		['refunded', 'Pick the movie', 'Dad', 10],
 		['bought', 'Pick the movie', null, -10],
 		['given', 'Pick the movie', 'Dad', 0],
 		['bought', 'Pick the movie', null, -10],
 		['adjusted', 'Great report card', 'Dad', 20],
 	]);
-	expect(await history()).toEqual(entries);
 });
 
 test('a removed person\'s ticket leaves the leaders\' list', async () => {

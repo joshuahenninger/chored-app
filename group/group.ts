@@ -92,7 +92,7 @@ const ROUTES: Record<string, Route> = {
 		if (!device.person) throw new Refusal({ is: 'notAllowed' });
 		return group.setPin(person.id, input, person.id);
 	}),
-	'GET /history': only('person', (group, { person }, { before }) => group.history.shown(person.role === 'leader' ? null : person.id, Number(before ?? Number.MAX_SAFE_INTEGER))),
+	'GET /history': leader((group, { before }) => group.history.shown(Number(before ?? Number.MAX_SAFE_INTEGER))),
 	'POST /pictures': (group, caller, input) => {
 		// A new group's first leader chooses a face before they are in it.
 		if (caller.is !== 'setup' && !(caller.is === 'person' && caller.person.role === 'leader')) throw new Refusal({ is: 'notAllowed' });

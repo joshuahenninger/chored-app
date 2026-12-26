@@ -5,6 +5,7 @@ import type { Schedule } from '../../shared/api.ts';
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const clock = (time: string) => new Date(`2000-01-01T${time}`).toLocaleTimeString('en', { timeStyle: 'short' });
 const dayAndTime = (date: Date) => date.toLocaleString('en', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 export const en = {
 	tagline: 'Do things. Earn coins. Spend them on something good.',
@@ -12,6 +13,7 @@ export const en = {
 	save: 'Save',
 	add: 'Add',
 	close: 'Close',
+	back: 'Back',
 	coins: (amount: number, name: string) => `${amount.toLocaleString('en')} ${amount === 1 ? name.replace(/s$/, '') : name}`,
 	duration: (minutes: number) => {
 		const [amount, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 1440 ? [minutes / 60, 'hour'] : [minutes / 1440, 'day'];
@@ -245,23 +247,25 @@ export const en = {
 		done: "I'm done",
 	},
 
+	manage: {
+		setUp: 'Set up',
+	},
+
 	people: {
 		title: 'People',
 		add: 'Add a person',
 		leader: 'Leader',
 		member: 'Member',
-		invite: 'Invite',
 		edit: 'Edit',
 		editTitle: (name: string) => `Edit ${name}`,
-		pin: 'PIN',
 		remove: (name: string) => `Remove ${name}`,
 		removeTitle: (name: string) => `Remove ${name} from the group?`,
 		removeMeans: 'Their devices are disconnected, and any tasks they have go back to the board unpaid. Check their finished tasks first.',
 	},
 
 	adjust: {
-		button: (currency: string) => currency.charAt(0).toUpperCase() + currency.slice(1),
-		title: (name: string, currency: string) => `${currency.charAt(0).toUpperCase() + currency.slice(1)} for ${name}`,
+		open: (currency: string) => `Give or take ${currency}`,
+		title: (name: string, currency: string) => `${capital(currency)} for ${name}`,
 		how: 'What to do',
 		give: 'Give some',
 		take: 'Take some back',
@@ -317,9 +321,9 @@ export const en = {
 	goal: {
 		title: 'Group goal',
 		none: 'Pick a reward that everyone earns together.',
+		soFar: (title: string, earned: number, amount: number) => `${title}, ${earned.toLocaleString('en')} of ${amount.toLocaleString('en')}`,
+		reached: (title: string) => `${title}. You all did it!`,
 		what: 'Everything anyone earns from tasks counts toward it. Nobody spends their own.',
-		set: 'Set a goal',
-		edit: 'Change the goal',
 		next: 'Set a new goal',
 		remove: 'Remove the goal',
 		name: 'Reward',
@@ -328,6 +332,7 @@ export const en = {
 
 	extras: {
 		title: 'Extras',
+		has: (currency: string) => `${capital(currency)}, golden tasks, streaks`,
 		currency: 'What people earn',
 		celebrates: { title: 'Celebrate', means: 'An animation and a sound when someone gets paid. Each device can turn its sound off.' },
 		hasGolden: { title: 'Golden tasks', means: 'Once a day, a random unclaimed task pays double.' },
@@ -337,6 +342,7 @@ export const en = {
 
 	settings: {
 		title: 'Settings',
+		has: 'Usual reward, time zone, your data',
 		reward: 'Usual reward',
 		checked: 'A leader checks tasks before they pay',
 		timeZone: 'Time zone',
@@ -344,6 +350,9 @@ export const en = {
 
 	templates: {
 		title: 'Repeating tasks',
+		count: (count: number) => (count === 0 ? 'None yet' : count === 1 ? '1 task' : `${count} tasks`),
+		none: 'Nothing repeats yet',
+		how: 'When you add a task, choose how often it repeats.',
 		edit: 'Edit the repeating task',
 		editMeans: 'Changes apply the next time it shows up.',
 		remove: 'Stop repeating it',
@@ -448,6 +457,7 @@ export const en = {
 		new: 'New 4-digit PIN',
 		set: 'Set a PIN',
 		change: 'Change your PIN',
+		replace: 'Change the PIN',
 		remove: 'Remove the PIN',
 	},
 
@@ -465,6 +475,7 @@ export const en = {
 
 	devices: {
 		title: 'Devices',
+		count: (count: number) => `${count} connected`,
 		everyone: 'Everyone',
 		name: (owner: string, about: string) => `${owner}: ${about}`,
 		isThis: 'This device',

@@ -12,7 +12,8 @@ import { HistoryPage } from './HistoryPage.tsx';
 import { HomeScreen } from './HomeScreen.tsx';
 import { aboutThisDevice } from './invite.ts';
 import { follow } from './live.ts';
-import { ManagePage, SetPin } from './ManagePage.tsx';
+import { ManagePage } from './ManagePage.tsx';
+import { SetPin } from './PersonScreen.tsx';
 import { StorePage } from './StorePage.tsx';
 import { connect, lose, refreshFor, type Show } from './setup.ts';
 import { Symbol } from './Symbol.tsx';
@@ -147,6 +148,8 @@ function Faces({ people, change }: { people: Person[]; change: Change }) {
 function Home({ view, version, canUpdate, group, change }: { view: PersonView; version: number; canUpdate: boolean; group: SavedGroup; change: Change }) {
 	const { you, isShared, tasks, coins, fun, lead } = view;
 	const [tab, setTab] = useState<'board' | 'store' | 'history' | 'group'>('board');
+	/** Goes up each time someone selects a tab, so that the Group tab goes back to its list. */
+	const [visit, setVisit] = useState(0);
 	const [isShowingYou, setIsShowingYou] = useState(false);
 
 	useEffect(() => {
@@ -209,7 +212,7 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 				)}
 				{tab === 'store' && <StorePage view={view} change={change} />}
 				{tab === 'history' && <HistoryPage key={you.id} group={group} version={version} />}
-				{tab === 'group' && lead && <ManagePage view={view} lead={lead} group={group} change={change} />}
+				{tab === 'group' && lead && <ManagePage key={visit} view={view} lead={lead} group={group} change={change} />}
 				{(tab === 'board' || (tab === 'group' && !lead)) && (
 					<>
 						{fun.goal && <GoalCard goal={fun.goal} />}
@@ -228,6 +231,7 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 								aria-current={tab === name}
 								onClick={() => {
 									setTab(name);
+									setVisit(visit + 1);
 									scrollTo(0, 0);
 								}}
 							>

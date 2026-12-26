@@ -5,7 +5,7 @@
 - `src/` is the page. It is a static site.
   - `setup.ts` decides which screen to show, and carries a setup or an invite through. `cloudflare.ts` signs in to Cloudflare. `group.ts` talks to the group's Worker, and `invite.ts` makes and reads invite links.
   - `live.ts` keeps the page up to date while it is open.
-  - `App.tsx` has the screens before someone is in a group, and `GroupPage.tsx` has the ones after. `Board.tsx` is the home screen, `StorePage.tsx` has the store and a person's tickets, `HistoryPage.tsx` has what happened, `Fun.tsx` has the celebration and the other extras, and `ManagePage.tsx` is the leaders' **Group** tab.
+  - `App.tsx` has the screens before someone is in a group, and `GroupPage.tsx` has the ones after. `Board.tsx` is the home screen, `StorePage.tsx` has the store and a person's tickets, `HistoryPage.tsx` has what happened, `Fun.tsx` has the celebration and the other extras, and `ManagePage.tsx` is the leaders' **Group** tab. That tab is a list of `Row.tsx`, and each row opens a screen of its own. `PersonScreen.tsx` is the one for a person. The device's own Back closes a screen, so open one with `go` in `usePlace`.
   - `Frame.tsx` is the header and footer around every screen that has no tabs. `Buddy.tsx` draws the coin character, and `Symbol.tsx` draws the line icons.
   - `styles.css` starts with the colors. Blue is for anything someone can use, yellow is for coins, and red is only for treats. Every color has a dark version.
   - Ask before something that is hard to take back with `Question` in `forms.tsx`. Never use `confirm`, `alert`, or a `datalist`, because the browser draws those in its own font.

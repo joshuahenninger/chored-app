@@ -146,12 +146,13 @@ try {
 		return canvas.toDataURL('image/png').split(',')[1] ?? '';
 	});
 	const pickPhoto = (page: Page, name: string, data: string) => page.locator('input[type=file]').setInputFiles({ name, mimeType: 'image/png', buffer: Buffer.from(data, 'base64') });
+	// This starts well before the click, because the browser takes a moment to report choosers.
+	const chooser = laptop.waitForEvent('filechooser');
 	await laptop.evaluate(() => document.fonts.ready.then(() => undefined));
 	const button = await laptop.getByText('Use a photo').boundingBox();
 	assert.ok(button);
 	const middle = [button.x + button.width / 2, button.y + button.height / 2] as const;
 	assert.equal(await laptop.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute('type'), middle), 'file', 'a tap on the button lands on the file input');
-	const chooser = laptop.waitForEvent('filechooser');
 	await laptop.mouse.click(...middle);
 	await chooser;
 	await pickPhoto(laptop, 'broken.png', 'AAAA');
@@ -161,8 +162,11 @@ try {
 	await isLoaded(laptop);
 	await shot(laptop, 'person');
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Add a person' }).click();
-	const sam = laptop.getByRole('listitem').filter({ hasText: 'Sam' });
-	await sam.getByRole('button', { name: 'Invite' }).click();
+	const row = (name: string) => laptop.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+	await row('Sam');
+	await titled(laptop, 'Sam');
+	await shot(laptop, 'sam');
+	await press(laptop, 'Invite Sam');
 	await laptop.getByRole('img', { name: 'A code to scan' }).waitFor();
 	await shot(laptop, 'invite');
 	const samsLink = await copyInvite(laptop);
@@ -179,6 +183,9 @@ try {
 	const late = await newDevice(samsLink);
 	await titled(late, "This invite doesn't work anymore");
 
+	await press(laptop, 'Back');
+	await titled(laptop, 'People');
+	await row('Devices');
 	await press(laptop, 'Add a shared device');
 	const tablet = await newDevice(await copyInvite(laptop));
 	await press(tablet, 'Share this device');
@@ -187,7 +194,10 @@ try {
 	await press(tablet, 'Dad');
 	await says(tablet, 'Leaders need a PIN here');
 
-	await laptop.getByRole('listitem').filter({ hasText: 'Dad' }).getByRole('button', { name: 'PIN' }).click();
+	await laptop.goBack();
+	await titled(laptop, 'People');
+	await row('Dad');
+	await press(laptop, 'Set a PIN');
 	await laptop.getByLabel('New 4-digit PIN').pressSequentially('2468');
 	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
 	await press(tablet, 'Dad');
@@ -286,24 +296,29 @@ try {
 	await phone.getByText('Your tickets').waitFor({ state: 'detached' });
 
 	await press(laptop, 'Group');
-	await sam.first().getByRole('button', { name: 'Coins' }).click();
+	await titled(laptop, 'People');
+	await row('Sam');
+	await press(laptop, 'Give or take coins');
 	await laptop.getByLabel('How many', { exact: true }).fill('4');
 	await laptop.getByLabel('Why').fill('Great report card');
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Give some' }).click();
 	await phone.getByText('6 coins', { exact: true }).first().waitFor();
 
-	await press(laptop, 'Set a goal');
+	await press(laptop, 'Group');
+	await row('Group goal');
 	await laptop.getByLabel('Reward', { exact: true }).fill('Pizza night');
 	await laptop.getByLabel('How much to earn together').fill('9');
-	await laptop.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
+	await press(laptop, 'Save');
+	await laptop.getByText('Pizza night, 0 of 9').waitFor();
+	await row('Extras');
 	await laptop.getByLabel('What people earn').fill('stars');
-	await laptop.locator('section').filter({ has: laptop.getByLabel('What people earn') }).getByRole('button', { name: 'Add a picture' }).click();
+	await press(laptop, 'Add a picture');
 	await shot(laptop, 'currency');
 	await laptop.getByLabel('Search, or type any emoji').fill('⭐');
 	await press(laptop, '⭐');
 	await laptop.getByLabel('Leaderboard').check();
-	await laptop.locator('section').filter({ has: laptop.getByLabel('What people earn') }).getByRole('button', { name: 'Save' }).click();
+	await press(laptop, 'Save');
+	await laptop.getByText('Stars, golden tasks, streaks').waitFor();
 	await press(laptop, 'Board');
 	await press(laptop, 'Add a task');
 	await laptop.getByLabel('Task', { exact: true }).fill('Walk the dog');
@@ -343,19 +358,26 @@ try {
 	await press(phone, 'Board');
 
 	await press(laptop, 'Group');
-	await laptop.getByText('Every day, 12:00 AM').waitFor();
 	await shot(laptop, 'manage');
-	await laptop.getByRole('listitem').filter({ hasText: 'Feed the cat' }).getByRole('button', { name: 'Edit' }).click();
+	await row('Repeating tasks');
+	await laptop.getByText('Every day, 12:00 AM').waitFor();
+	await shot(laptop, 'repeating');
+	await row('Feed the cat');
 	await laptop.getByRole('combobox', { name: /^Repeat/ }).selectOption('On days of the week');
 	for (const day of ['Sun', 'Tue', 'Thu', 'Fri', 'Sat']) await laptop.getByRole('checkbox', { name: day }).uncheck({ force: true });
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 	await laptop.getByText('Mon and Wed, 12:00 AM').waitFor();
+	await press(laptop, 'Back');
+	await row('Settings');
 	const download = laptop.waitForEvent('download');
 	await press(laptop, 'Download everything');
 	const file = await download;
 	assert.match(file.suggestedFilename(), /^chored-\d{4}-\d\d-\d\d\.json$/);
 	assert.equal(JSON.parse(await readFile(await file.path(), 'utf8')).people[1].name, 'Sam');
 
+	await press(laptop, 'Back');
+	await row('Devices');
+	await shot(laptop, 'devices');
 	const devicesBefore = await laptop.getByRole('button', { name: 'Disconnect' }).count();
 	pretendAbility = 6;
 	await Promise.all([laptop.reload(), phone.reload()]);
@@ -372,6 +394,7 @@ try {
 	await titled(laptop, 'Hi, Dad');
 	assert.equal(await laptop.getByText('An update is ready').count(), 0);
 	await press(laptop, 'Group');
+	await row('Devices');
 	assert.equal(await laptop.getByRole('button', { name: 'Disconnect' }).count(), devicesBefore, 'an update keeps the same device');
 
 	await phone.evaluate(() => Object.defineProperty(navigator, 'userAgent', { value: 'iPhone' }));

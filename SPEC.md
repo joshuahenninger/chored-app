@@ -91,6 +91,10 @@ Leaders add the items and set the prices. An item can have a limited stock, a li
 - A leader's own ticket needs no one else to hand it over.
 - Leaders can give a person coins or take some back, with a reason. Nobody can end up below zero.
 
+## Group tab
+
+Leaders get a fourth tab. It is a short list of the people, and then of what they can set up: repeating tasks, the group goal, devices, extras, and settings. Each line says how things are now, and opens a screen of its own. A person's screen has everything a leader can do for them: invite a device, give or take coins, set a PIN, edit them, or remove them.
+
 ## Pictures
 
 - People, tasks, and store items can each have a picture. It is an emoji or a photo, and a person's emoji sits on a color they pick.

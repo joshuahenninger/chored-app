@@ -25,7 +25,6 @@ export function ExtrasForm({ extras, onSubmit }: { extras: Extras; onSubmit: Act
 
 	return (
 		<section>
-			<h2>{text.extras.title}</h2>
 			<form onSubmit={save}>
 				<TroubleNote trouble={trouble} />
 				<label>
@@ -88,7 +87,6 @@ export function GoalForm({ goal, onSubmit }: { goal: Goal | null; onSubmit: Act<
 					required
 					pattern=".*\S.*"
 					autoComplete="off"
-					autoFocus
 				/>
 			</label>
 			<IconField

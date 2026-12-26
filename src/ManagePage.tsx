@@ -1,219 +1,247 @@
-import { type FormEvent, useEffect, useState } from 'react';
-import { encode } from 'uqr';
+import { type FormEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Device, GroupSettings, LeaderView, Person, PersonView, Template } from '../shared/api.ts';
-import { ExtrasForm, GoalForm } from './ExtrasForms.tsx';
+import { Buddy } from './Buddy.tsx';
 import { Coins } from './Coins.tsx';
+import { ExtrasForm, GoalForm } from './ExtrasForms.tsx';
 import { Face, Icon, randomFace } from './Face.tsx';
-import { type Act, PersonForm, PinForm, Question, Sheet, TroubleNote } from './forms.tsx';
+import { type Act, PersonForm, Question, Sheet, TroubleNote } from './forms.tsx';
+import { GoalCard } from './Fun.tsx';
 import type { Change } from './GroupPage.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
-import { inviteLink } from './invite.ts';
+import { InviteLink } from './InviteLink.tsx';
+import { PersonScreen } from './PersonScreen.tsx';
+import { Row } from './Row.tsx';
+import { Symbol } from './Symbol.tsx';
 import { TaskForm } from './TaskForm.tsx';
 import { en as text } from './text/en.ts';
 
-type Open = { is: 'add' } | { is: 'edit'; person: Person } | { is: 'remove'; person: Person } | { is: 'pin'; person: Person } | { is: 'invite'; person: Person | null } | { is: 'coins'; person: Person } | { is: 'goal' } | { is: 'template'; template: Template };
+/** A screen that a row of the list opens. A person's has their id. */
+interface Place {
+	is: 'person' | 'templates' | 'goal' | 'devices' | 'extras' | 'settings';
+	id?: string;
+}
+
+/** Follows which screen is open. The device's own Back closes it too. */
+function usePlace() {
+	const [place, setPlace] = useState<Place>();
+	const [last, setLast] = useState<Place>();
+	const isAway = useRef(false);
+	const listTop = useRef(0);
+
+	useEffect(() => {
+		const returned = () => {
+			isAway.current = false;
+			setPlace(undefined);
+		};
+		history.scrollRestoration = 'manual';
+		addEventListener('popstate', returned);
+		return () => {
+			removeEventListener('popstate', returned);
+			if (isAway.current) history.back();
+		};
+	}, []);
+	useLayoutEffect(() => {
+		scrollTo(0, place ? 0 : listTop.current);
+	}, [place]);
+
+	function go(to: Place) {
+		listTop.current = scrollY;
+		isAway.current = true;
+		history.pushState(null, '');
+		setLast(to);
+		setPlace(to);
+	}
+
+	return { place, last, go, back: () => history.back() };
+}
 
 /** Where leaders look after the people, the devices, and the settings. */
 export function ManagePage({ view, lead, group, change }: { view: PersonView; lead: LeaderView; group: SavedGroup; change: Change }) {
 	const { you, isShared, people, fun } = view;
-	const { goal } = fun;
-	const [open, setOpen] = useState<Open>();
-	const close = () => setOpen(undefined);
+	const { goal, currency } = fun;
+	const { place, last, go, back } = usePlace();
+	const [isAdding, setIsAdding] = useState(false);
+	const person = place?.is === 'person' ? people.find(({ id }) => id === place.id) : undefined;
+	const row = (to: Place) => ({ isLast: last?.is === to.is && last.id === to.id, onOpen: () => go(to) });
 
-	/** Closes the open sheet when the change worked. */
-	const save = async (route: string, input: object) => {
+	/** Goes back to the list when the change worked. */
+	async function finish(route: string, input: object) {
 		const trouble = await change(route, input);
-		if (!trouble) close();
+		if (!trouble) back();
 		return trouble;
-	};
+	}
 
+	async function add(details: object) {
+		const trouble = await change('POST /people', details);
+		if (!trouble) setIsAdding(false);
+		return trouble;
+	}
+
+	if (person) {
+		return (
+			<Screen key={person.id} title={person.name} onBack={back}>
+				<PersonScreen
+					person={person}
+					coins={lead.coins[person.id] ?? 0}
+					currency={currency}
+					isYou={person.id === you.id}
+					isShared={isShared}
+					group={group}
+					change={change}
+					onRemoved={back}
+				/>
+			</Screen>
+		);
+	}
+	switch (place?.is) {
+		case 'templates':
+			return (
+				<Screen title={text.templates.title} onBack={back}>
+					<Templates lead={lead} people={people} change={change} />
+				</Screen>
+			);
+		case 'goal':
+			return (
+				<Screen title={text.goal.title} onBack={back}>
+					{goal && <GoalCard goal={goal} />}
+					<section>
+						{goal?.isReached && <h2>{text.goal.next}</h2>}
+						<GoalForm goal={goal?.isReached ? null : goal} onSubmit={(input) => finish('POST /goal', input)} />
+						{goal && (
+							<button className="plain" onClick={() => void finish('POST /goal/remove', {})}>
+								{text.goal.remove}
+							</button>
+						)}
+					</section>
+				</Screen>
+			);
+		case 'devices':
+			return (
+				<Screen title={text.devices.title} onBack={back}>
+					<Devices devices={lead.devices} people={people} group={group} change={change} />
+				</Screen>
+			);
+		case 'extras':
+			return (
+				<Screen title={text.extras.title} onBack={back}>
+					<ExtrasForm extras={lead.extras} onSubmit={(extras) => finish('POST /extras', extras)} />
+				</Screen>
+			);
+		case 'settings':
+			return (
+				<Screen title={text.settings.title} onBack={back}>
+					<SettingsForm settings={lead.settings} onSubmit={(settings) => finish('POST /settings', settings)} />
+					<Download group={group} />
+				</Screen>
+			);
+	}
 	return (
 		<>
-			<section>
-				<h2>{text.people.title}</h2>
-				<ul className="list">
-					{people.map((person) => (
-						<li key={person.id}>
-							<Face face={person.face} />
-							<div>
-								<strong>{person.name}</strong>
-								<small>{person.role === 'leader' ? text.people.leader : text.people.member}</small>
-							</div>
-							<Coins amount={lead.coins[person.id] ?? 0} />
-							<div className="actions">
-								<button className="small" onClick={() => setOpen({ is: 'invite', person })}>
-									{text.people.invite}
-								</button>
-								<button className="small" onClick={() => setOpen({ is: 'edit', person })}>
-									{text.people.edit}
-								</button>
-								<button className="small" onClick={() => setOpen({ is: 'pin', person })}>
-									{text.people.pin}
-								</button>
-								<button className="small" onClick={() => setOpen({ is: 'coins', person })}>
-									{text.adjust.button(fun.currency.name)}
-								</button>
-							</div>
-						</li>
+			<section className="cards">
+				<div className="row">
+					<h2>{text.people.title}</h2>
+					<button className="small" onClick={() => setIsAdding(true)}>
+						{text.people.add}
+					</button>
+				</div>
+				<div className="rows">
+					{people.map(({ id, name, face, role }) => (
+						<Row
+							key={id}
+							{...row({ is: 'person', id })}
+							picture={<Face face={face} />}
+							title={name}
+							detail={role === 'leader' ? text.people.leader : text.people.member}
+						>
+							<Coins amount={lead.coins[id] ?? 0} />
+						</Row>
 					))}
-				</ul>
-				<button onClick={() => setOpen({ is: 'add' })}>{text.people.add}</button>
+				</div>
 			</section>
-			{lead.templates.length > 0 && (
-				<section>
-					<h2>{text.templates.title}</h2>
-					<ul className="list">
-						{lead.templates.map((template) => (
-							<li key={template.id}>
-								<Icon icon={template.icon} />
-								<div>
-									<strong>{template.title}</strong>
-									<small>{text.schedule(template.schedule)}</small>
-								</div>
-								<Coins amount={template.reward} />
-								<button className="small" onClick={() => setOpen({ is: 'template', template })}>
-									{text.people.edit}
-								</button>
-							</li>
-						))}
-					</ul>
-				</section>
-			)}
-			<section>
-				<h2>{text.goal.title}</h2>
-				<p className="quiet">{goal ? `${goal.title}. ${goal.isReached ? text.fun.done : text.fun.soFar(goal.earned, goal.amount)}` : text.goal.none}</p>
-				<button onClick={() => setOpen({ is: 'goal' })}>{!goal ? text.goal.set : goal.isReached ? text.goal.next : text.goal.edit}</button>
-			</section>
-			<Devices devices={lead.devices} people={people} change={change} onShare={() => setOpen({ is: 'invite', person: null })} />
-			<ExtrasForm extras={lead.extras} onSubmit={(extras) => change('POST /extras', extras)} />
-			<SettingsForm settings={lead.settings} onSubmit={(settings) => change('POST /settings', settings)} />
-
-			<Download group={group} />
-
-			{open?.is === 'template' && (
-				<Sheet title={text.templates.edit} onClose={close}>
-					<p className="quiet">{text.templates.editMeans}</p>
-					<TaskForm
-						start={{ template: open.template }}
-						lead={lead}
-						people={people}
-						submit={text.save}
-						onSubmit={(details) => save('POST /templates/edit', { ...details, template: open.template.id })}
+			<section className="cards">
+				<h2>{text.manage.setUp}</h2>
+				<div className="rows">
+					<Row {...row({ is: 'templates' })} picture={<Icon icon="🔁" />} title={text.templates.title} detail={text.templates.count(lead.templates.length)} />
+					<Row
+						{...row({ is: 'goal' })}
+						picture={<Icon icon={goal?.icon ?? '🎯'} />}
+						title={text.goal.title}
+						detail={!goal ? text.goal.none : goal.isReached ? text.goal.reached(goal.title) : text.goal.soFar(goal.title, goal.earned, goal.amount)}
 					/>
-					<button className="plain" onClick={() => void save('POST /templates/remove', { template: open.template.id })}>
+					<Row {...row({ is: 'devices' })} picture={<Icon icon="📱" />} title={text.devices.title} detail={text.devices.count(lead.devices.length)} />
+					<Row {...row({ is: 'extras' })} picture={<Icon icon="✨" />} title={text.extras.title} detail={text.extras.has(currency.name)} />
+					<Row {...row({ is: 'settings' })} picture={<Icon icon="⚙️" />} title={text.settings.title} detail={text.settings.has} />
+				</div>
+			</section>
+
+			{isAdding && (
+				<Sheet title={text.people.add} onClose={() => setIsAdding(false)}>
+					<PersonForm person={{ name: '', face: randomFace(), role: 'member' }} submit={text.people.add} onSubmit={add} />
+				</Sheet>
+			)}
+		</>
+	);
+}
+
+/** One of the screens behind the list, with a way back to it. */
+function Screen({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
+	const heading = useRef<HTMLHeadingElement>(null);
+	useEffect(() => {
+		heading.current?.focus({ preventScroll: true });
+	}, []);
+	return (
+		<>
+			<div className="title">
+				<button className="tool" aria-label={text.back} onClick={onBack}>
+					<Symbol is="back" />
+				</button>
+				<h2 ref={heading} tabIndex={-1}>
+					{title}
+				</h2>
+			</div>
+			{children}
+		</>
+	);
+}
+
+function Templates({ lead, people, change }: { lead: LeaderView; people: Person[]; change: Change }) {
+	const [open, setOpen] = useState<Template>();
+
+	/** Closes the sheet when the change worked. */
+	async function save(route: string, input: object) {
+		const trouble = await change(route, input);
+		if (!trouble) setOpen(undefined);
+		return trouble;
+	}
+
+	if (lead.templates.length === 0) {
+		return (
+			<div className="nothing">
+				<Buddy mood="asleep" size="9rem" hasBody />
+				<h3>{text.templates.none}</h3>
+				<p>{text.templates.how}</p>
+			</div>
+		);
+	}
+	return (
+		<>
+			<section className="rows">
+				{lead.templates.map((template) => (
+					<Row key={template.id} picture={<Icon icon={template.icon} />} title={template.title} detail={text.schedule(template.schedule)} onOpen={() => setOpen(template)}>
+						<Coins amount={template.reward} />
+					</Row>
+				))}
+			</section>
+			{open && (
+				<Sheet title={text.templates.edit} onClose={() => setOpen(undefined)}>
+					<p className="quiet">{text.templates.editMeans}</p>
+					<TaskForm start={{ template: open }} lead={lead} people={people} submit={text.save} onSubmit={(details) => save('POST /templates/edit', { ...details, template: open.id })} />
+					<button className="plain" onClick={() => void save('POST /templates/remove', { template: open.id })}>
 						{text.templates.remove}
 					</button>
 				</Sheet>
 			)}
-			{open?.is === 'add' && (
-				<Sheet title={text.people.add} onClose={close}>
-					<PersonForm person={{ name: '', face: randomFace(), role: 'member' }} submit={text.people.add} onSubmit={(person) => save('POST /people', person)} />
-				</Sheet>
-			)}
-			{open?.is === 'edit' && (
-				<Sheet title={text.people.editTitle(open.person.name)} onClose={close}>
-					<PersonForm person={open.person} submit={text.save} onSubmit={(person) => save('POST /people/edit', { ...person, person: open.person.id })} />
-					{open.person.id !== you.id && (
-						<button
-							type="button"
-							className="plain"
-							onClick={() => setOpen({ is: 'remove', person: open.person })}
-						>
-							{text.people.remove(open.person.name)}
-						</button>
-					)}
-				</Sheet>
-			)}
-			{open?.is === 'remove' && (
-				<Question
-					title={text.people.removeTitle(open.person.name)}
-					yes={text.people.remove(open.person.name)}
-					onYes={() => save('POST /people/remove', { person: open.person.id })}
-					onClose={close}
-				>
-					<p>{text.people.removeMeans}</p>
-				</Question>
-			)}
-			{open?.is === 'pin' && (
-				<Sheet title={text.pin.title(open.person.name)} onClose={close}>
-					<SetPin person={open.person} isOwnDevice={open.person.id === you.id && !isShared} save={save} />
-				</Sheet>
-			)}
-			{open?.is === 'goal' && (
-				<Sheet title={text.goal.title} onClose={close}>
-					<GoalForm goal={goal?.isReached ? null : goal} onSubmit={(input) => save('POST /goal', input)} />
-					{goal && (
-						<button className="plain" onClick={() => void save('POST /goal/remove', {})}>
-							{text.goal.remove}
-						</button>
-					)}
-				</Sheet>
-			)}
-			{open?.is === 'coins' && (
-				<Sheet title={text.adjust.title(open.person.name, fun.currency.name)} onClose={close}>
-					<CoinsForm onSubmit={(input) => save('POST /coins', { ...input, person: open.person.id })} />
-				</Sheet>
-			)}
-			{open?.is === 'invite' && (
-				<Sheet title={open.person ? text.invite.title(open.person.name) : text.invite.sharedTitle} onClose={close}>
-					<InviteLink group={group} person={open.person} />
-				</Sheet>
-			)}
 		</>
-	);
-}
-
-/** Sets or removes a PIN. Only a leader can do it for someone else, or on a shared device. */
-export function SetPin({ person, isOwnDevice, save }: { person: Person; isOwnDevice: boolean; save: (route: string, input: object) => Promise<Trouble | undefined> }) {
-	const setPin = (pin: string | null) => (isOwnDevice ? save('POST /pin', { pin }) : save('POST /people/pin', { person: person.id, pin }));
-	return (
-		<>
-			<p>{text.pin.what}</p>
-			<PinForm label={text.pin.new} onPin={setPin} />
-			{person.hasPin && (
-				<button type="button" className="plain" onClick={() => void setPin(null)}>
-					{text.pin.remove}
-				</button>
-			)}
-		</>
-	);
-}
-
-/** Gives coins, or takes some back. */
-function CoinsForm({ onSubmit }: { onSubmit: Act<{ amount: number; note: string | null }> }) {
-	const [amount, setAmount] = useState('');
-	const [note, setNote] = useState('');
-	const [isTaking, setIsTaking] = useState(false);
-	const [trouble, setTrouble] = useState<Trouble>();
-	const [isBusy, setIsBusy] = useState(false);
-
-	async function save(event: FormEvent) {
-		event.preventDefault();
-		setIsBusy(true);
-		setTrouble(await onSubmit({ amount: isTaking ? -Number(amount) : Number(amount), note: note.trim() || null }));
-		setIsBusy(false);
-	}
-
-	return (
-		<form onSubmit={save}>
-			<TroubleNote trouble={trouble} />
-			<label>
-				{text.adjust.how}
-				<select value={isTaking ? 'take' : 'give'} onChange={(event) => setIsTaking(event.target.value === 'take')}>
-					<option value="give">{text.adjust.give}</option>
-					<option value="take">{text.adjust.take}</option>
-				</select>
-			</label>
-			<label>
-				{text.adjust.amount}
-				<input type="number" inputMode="numeric" min={1} max={100_000} step={1} required value={amount} onChange={(event) => setAmount(event.target.value)} autoFocus />
-			</label>
-			<label>
-				{text.adjust.why}
-				<input value={note} onChange={(event) => setNote(event.target.value)} maxLength={80} autoComplete="off" />
-			</label>
-			<button disabled={isBusy}>{isTaking ? text.adjust.take : text.adjust.give}</button>
-		</form>
 	);
 }
 
@@ -232,7 +260,6 @@ function SettingsForm({ settings, onSubmit }: { settings: GroupSettings; onSubmi
 
 	return (
 		<section>
-			<h2>{text.settings.title}</h2>
 			<form onSubmit={save}>
 				<TroubleNote trouble={trouble} />
 				<label>
@@ -289,7 +316,8 @@ function Download({ group }: { group: SavedGroup }) {
 	);
 }
 
-function Devices({ devices, people, change, onShare }: { devices: Device[]; people: Person[]; change: Change; onShare: () => void }) {
+function Devices({ devices, people, group, change }: { devices: Device[]; people: Person[]; group: SavedGroup; change: Change }) {
+	const [isSharing, setIsSharing] = useState(false);
 	const [leaving, setLeaving] = useState<Device>();
 	const ownerOf = (device: Device) => people.find(({ id }) => id === device.person)?.name ?? text.devices.everyone;
 
@@ -301,7 +329,6 @@ function Devices({ devices, people, change, onShare }: { devices: Device[]; peop
 
 	return (
 		<section>
-			<h2>{text.devices.title}</h2>
 			<ul className="list">
 				{devices.map((device) => (
 					<li key={device.id}>
@@ -315,7 +342,12 @@ function Devices({ devices, people, change, onShare }: { devices: Device[]; peop
 					</li>
 				))}
 			</ul>
-			<button onClick={onShare}>{text.devices.addShared}</button>
+			<button onClick={() => setIsSharing(true)}>{text.devices.addShared}</button>
+			{isSharing && (
+				<Sheet title={text.invite.sharedTitle} onClose={() => setIsSharing(false)}>
+					<InviteLink group={group} person={null} />
+				</Sheet>
+			)}
 			{leaving && (
 				<Question title={text.devices.disconnectTitle} yes={text.devices.disconnect} onYes={() => disconnect(leaving)} onClose={() => setLeaving(undefined)}>
 					<p>
@@ -325,52 +357,5 @@ function Devices({ devices, people, change, onShare }: { devices: Device[]; peop
 				</Question>
 			)}
 		</section>
-	);
-}
-
-function InviteLink({ group, person }: { group: SavedGroup; person: Person | null }) {
-	const [link, setLink] = useState<string>();
-	const [trouble, setTrouble] = useState<Trouble>();
-	const [isCopied, setIsCopied] = useState(false);
-
-	useEffect(() => {
-		void ask<{ invite: string }>(group, 'POST /invites', { person: person?.id ?? null }).then((answer) => {
-			if ('ok' in answer) setLink(inviteLink({ url: group.url, secret: answer.ok.invite }));
-			else setTrouble(answer.problem);
-		});
-	}, [group, person]);
-
-	if (!link) return <TroubleNote trouble={trouble} />;
-	return (
-		<>
-			<p>{person ? text.invite.what(person.name) : text.invite.sharedWhat}</p>
-			<QrCode value={link} />
-			<button
-				type="button"
-				onClick={async () => {
-					await navigator.clipboard.writeText(link);
-					setIsCopied(true);
-				}}
-			>
-				{isCopied ? text.invite.copied : text.invite.copy}
-			</button>
-			{'share' in navigator && (
-				<button type="button" className="plain" onClick={() => void navigator.share({ url: link }).catch(() => {})}>
-					{text.invite.share}
-				</button>
-			)}
-			<p className="quiet">{text.invite.limits}</p>
-		</>
-	);
-}
-
-function QrCode({ value }: { value: string }) {
-	const { data, size } = encode(value, { border: 3 });
-	const squares = data.flatMap((row, y) => row.flatMap((isDark, x) => (isDark ? `M${x} ${y}h1v1h-1z` : [])));
-	return (
-		<svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label={text.invite.code} className="code" shapeRendering="crispEdges">
-			<path d={`M0 0h${size}v${size}H0z`} fill="#fff" />
-			<path d={squares.join('')} fill="#000" />
-		</svg>
 	);
 }

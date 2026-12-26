@@ -131,6 +131,44 @@ test('a member who is open on a shared device does not become a leader there wit
 	expect((await call(tablet, 'GET /group')).body.is).toBe('faces');
 });
 
+test('someone who signs out leaves their device to everyone, and their PIN makes it theirs again', async () => {
+	const sam = await add('Sam');
+	const { you } = await lead('GET /group');
+	expect(await call(dad, 'POST /sign-out')).toEqual({ status: 403, body: { problem: { is: 'needsPin' } } });
+	await lead('POST /pin', { pin: '2468' });
+	expect((await call(dad, 'POST /sign-out')).body).toMatchObject({ is: 'faces', people: [{ name: 'Dad' }, { name: 'Sam' }] });
+	expect((await call(dad, 'POST /people', { name: 'Kim', face: '1🐸', role: 'member' })).status).toBe(403);
+
+	expect((await call(dad, 'POST /tap', { person: sam.id })).body).toMatchObject({ is: 'person', isShared: true, canSignOut: false, you: { name: 'Sam' } });
+	await cloudflare.skipAhead(6 * MINUTE);
+	expect((await call(dad, 'GET /group')).body.is).toBe('faces');
+
+	expect((await call(dad, 'POST /tap', { person: you.id, pin: '1111' })).body).toEqual({ problem: { is: 'wrongPin' } });
+	expect((await call(dad, 'POST /tap', { person: you.id, pin: '2468' })).body).toMatchObject({ isShared: false, canSignOut: true, you: { name: 'Dad' } });
+	await cloudflare.skipAhead(24 * 60 * MINUTE);
+	expect((await call(dad, 'GET /group')).body).toMatchObject({ is: 'person', you: { name: 'Dad' } });
+});
+
+test('someone who borrows a device can do nothing that is for its owner', async () => {
+	const sam = await add('Sam');
+	const address = cloudflare.push.subscribe((await call(dad, 'GET /push/key')).body.key);
+	await call(dad, 'POST /push', address);
+	await lead('POST /pin', { pin: '2468' });
+	await call(dad, 'POST /sign-out');
+	expect((await call(dad, 'POST /tap', { person: sam.id })).body.push).toBe(null);
+	const routes: [string, object?][] = [['POST /pin', { pin: '1111' }], ['POST /push', address], ['POST /push/off'], ['POST /invites/mine'], ['POST /sign-out']];
+	for (const [route, input] of routes) expect([route, (await call(dad, route, input)).status]).toEqual([route, 403]);
+	expect((await call(dad, 'POST /leave')).body).toMatchObject({ is: 'faces', people: [{ name: 'Dad', hasPin: true }, { name: 'Sam', hasPin: false }] });
+});
+
+test('a shared device belongs to nobody, so nobody signs out of it', async () => {
+	const sam = await add('Sam');
+	const tablet = await connect(null);
+	await lead('POST /people/pin', { person: sam.id, pin: '1357' });
+	await call(tablet, 'POST /tap', { person: sam.id, pin: '1357' });
+	expect((await call(tablet, 'POST /sign-out')).status).toBe(403);
+});
+
 test('five wrong PINs make even the right one wait', async () => {
 	const sam = await add('Sam');
 	const tablet = await connect(null);

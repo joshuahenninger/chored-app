@@ -186,6 +186,14 @@ test('someone whose time runs out before a task is due hears only about that', a
 	await quietly(() => family.lead('GET /group'));
 });
 
+test('someone who signed out still hears what is theirs on their own device', async () => {
+	await asSam('POST /pin', { pin: '1357' });
+	await asSam('POST /sign-out');
+	await family.lead('POST /coins', { person: sam.id, amount: 1, note: 'Nice' });
+	expect(await heard(1)).toEqual([['Sam', 'You got 1 coin!', 'Nice']]);
+	expect((await asSam('POST /tap', { person: sam.id, pin: '1357' })).body.push).toBe(samHears);
+});
+
 test('a device that stopped listening is marked, and gets a new address', async () => {
 	family.cloudflare.push.drop(samHears ?? '');
 	await family.lead('POST /coins', { person: sam.id, amount: 1, note: null });

@@ -260,6 +260,16 @@ export const en = {
 		done: "I'm done",
 	},
 
+	signOut: {
+		yes: 'Sign out',
+		what: 'Let someone else use this device',
+		title: 'Sign out on this device?',
+		means: 'It stays in the group, and anyone in the group can tap their face to use it. Your PIN signs you back in.',
+		notified: 'Your notifications still show up here.',
+		pinFirst: 'Choose a PIN first',
+		pinWhy: "You'll need it to sign back in on this device.",
+	},
+
 	manage: {
 		setUp: 'Set up',
 	},

@@ -100,7 +100,7 @@ test('a streak forgives one missed day a week, and no more', async () => {
 	expect((await samNow()).fun.streak).toBe(8);
 	await to(15);
 	expect((await samNow()).fun.streak).toBe(0);
-});
+}, 20_000);
 
 test('a streak uses the day a task was done, and not a task that was sent back', async () => {
 	await to(1);

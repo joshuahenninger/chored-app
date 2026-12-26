@@ -191,7 +191,7 @@ A phone can buzz while Chored is closed. Each device has its own switch behind t
 - Someone who forgets their PIN asks a leader to change it. When a group's only leader forgets theirs, setting up again removes it.
 - A leader can disconnect a device.
 - A leader can remove a person, but not themselves. That disconnects the person's devices, and any task they have goes back to the board unpaid. A task they had with others stays with the others. Their coin entries stay on record.
-- A leader can make another person a leader. A group always has at least one.
+- A leader can make another person a leader. That takes the leader's own PIN if they have one, because a new leader could change the PIN of whoever left the device open. A group always has at least one.
 
 ## Claims
 

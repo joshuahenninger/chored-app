@@ -485,6 +485,14 @@ try {
 	await press(laptop, 'Group');
 	await press(laptop, 'Add a person');
 	await laptop.getByLabel('Name').fill('Kim');
+	assert.equal(await laptop.getByLabel('Your own PIN').count(), 0);
+	await laptop.getByRole('checkbox', { name: /^Leader/ }).check({ force: true });
+	await laptop.getByLabel('Your own PIN').pressSequentially('0000');
+	await shot(laptop, 'newLeader');
+	await laptop.getByRole('dialog').getByRole('button', { name: 'Add a person' }).click();
+	await says(laptop, "That's not the PIN");
+	await laptop.getByRole('checkbox', { name: /^Leader/ }).uncheck({ force: true });
+	await laptop.getByLabel('Your own PIN').waitFor({ state: 'detached' });
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Add a person' }).click();
 	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
 	await press(laptop, 'Board');

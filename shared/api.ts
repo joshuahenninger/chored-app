@@ -246,7 +246,7 @@ export interface PersonView {
 	canSignOut?: boolean;
 	/** Whether everyone on a team can finish its task, add people, and leave it to the others. In a group from before that, only whoever claimed it can. */
 	hasEqualTeams?: boolean;
-	/** Whether changing a PIN takes the PIN of whoever changes it. A group from before that doesn't ask, and doesn't say. */
+	/** Whether changing a PIN, or making someone a leader, takes the PIN of whoever does it. A group from before that doesn't ask, and doesn't say. */
 	guardsPins?: boolean;
 	/**
 	 * Where this device gets notifications. Nothing, while they are off, and empty when its address stopped

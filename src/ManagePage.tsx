@@ -174,7 +174,7 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 
 			{isAdding && (
 				<Sheet title={text.people.add} onClose={() => setIsAdding(false)}>
-					<PersonForm person={{ name: '', face: randomFace(), role: 'member' }} submit={text.people.add} onSubmit={add} />
+					<PersonForm person={{ name: '', face: randomFace(), role: 'member' }} asksPin={Boolean(view.guardsPins && view.you.hasPin)} submit={text.people.add} onSubmit={add} />
 				</Sheet>
 			)}
 		</>

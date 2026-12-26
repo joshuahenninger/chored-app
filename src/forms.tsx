@@ -9,6 +9,8 @@ export interface PersonDetails {
 	name: string;
 	face: string;
 	role: Role;
+	/** The PIN of whoever makes this person a leader. */
+	yourPin?: string;
 }
 
 /** Does something with the group, and returns what went wrong, if anything did. */
@@ -97,18 +99,29 @@ export function AskFirst({ label, title, onYes, children }: Omit<QuestionProps, 
 	);
 }
 
+interface PersonFormProps {
+	person?: PersonDetails;
+	/** Whether making someone a leader takes the PIN of whoever does it. */
+	asksPin?: boolean;
+	submit: string;
+	onSubmit: Act<PersonDetails>;
+}
+
 /** Asks for a name and a face, and for a role when `person` says there is one to choose. */
-export function PersonForm({ person, submit, onSubmit }: { person?: PersonDetails; submit: string; onSubmit: Act<PersonDetails> }) {
+export function PersonForm({ person, asksPin = false, submit, onSubmit }: PersonFormProps) {
 	const [name, setName] = useState(person?.name ?? '');
 	const [face, setFace] = useState(() => person?.face ?? randomFace());
 	const [role, setRole] = useState<Role>(person?.role ?? 'leader');
+	const [yourPin, setYourPin] = useState('');
 	const [trouble, setTrouble] = useState<Trouble>();
 	const [isBusy, setIsBusy] = useState(false);
+	const needsPin = asksPin && person?.role === 'member' && role === 'leader';
 
 	async function save(event: FormEvent) {
 		event.preventDefault();
 		setIsBusy(true);
-		setTrouble(await onSubmit({ name: name.trim(), face, role }));
+		setTrouble(await onSubmit({ name: name.trim(), face, role, ...(needsPin && { yourPin }) }));
+		setYourPin('');
 		setIsBusy(false);
 	}
 
@@ -132,6 +145,7 @@ export function PersonForm({ person, submit, onSubmit }: { person?: PersonDetail
 					</span>
 				</label>
 			)}
+			{needsPin && <PinField label={text.pin.yours} value={yourPin} onChange={setYourPin} />}
 			<button disabled={isBusy}>{submit}</button>
 		</form>
 	);

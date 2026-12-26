@@ -67,7 +67,7 @@ export function PersonScreen({ person, coins, view, group, change, onRemoved }: 
 			{open === 'pin' && <PinSheet person={person} view={view} change={change} onClose={close} />}
 			{open === 'edit' && (
 				<Sheet title={text.people.editTitle(person.name)} onClose={close}>
-					<PersonForm person={person} submit={text.save} onSubmit={(details) => save('POST /people/edit', { ...details, person: person.id })} />
+					<PersonForm person={person} asksPin={Boolean(view.guardsPins && view.you.hasPin)} submit={text.save} onSubmit={(details) => save('POST /people/edit', { ...details, person: person.id })} />
 				</Sheet>
 			)}
 			{open === 'remove' && (

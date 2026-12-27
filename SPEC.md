@@ -144,7 +144,7 @@ Leaders add the items and set the prices. An item can have a limited stock, a li
 
 ## Group tab
 
-Everyone has the **Board** and **Store** tabs. Leaders also have **History** and **Group**. The **Group** tab is a short list of the people, and then of what they can set up: repeating tasks, the group goal, devices, extras, and settings. Each line says how things are now, and opens a screen of its own. A person's screen has everything a leader can do for them: invite a device, give or take coins, set a PIN, edit them, or remove them.
+Everyone has the **Board** and **Store** tabs. Leaders also have **Group**. The **Group** tab is a short list of the people, and then of what they can set up: repeating tasks, the group goal, devices, extras, and settings. **History** is there too. Each line says how things are now, and opens a screen of its own. A person's screen has everything a leader can do for them: invite a device, give or take coins, set a PIN, edit them, or remove them.
 
 ## Pictures
 

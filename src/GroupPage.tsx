@@ -9,7 +9,6 @@ import { FaceForm, PersonForm, PinForm, Question, Sheet, TroubleNote } from './f
 import { Footer, Frame } from './Frame.tsx';
 import { Celebration, GoalCard, Leaderboard, SoundSwitch } from './Fun.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
-import { HistoryPage } from './HistoryPage.tsx';
 import { HomeScreen } from './HomeScreen.tsx';
 import { aboutThisDevice } from './invite.ts';
 import { follow } from './live.ts';
@@ -151,7 +150,7 @@ function Faces({ people, change }: { people: Person[]; change: Change }) {
 
 function Home({ view, version, canUpdate, group, change }: { view: PersonView; version: number; canUpdate: boolean; group: SavedGroup; change: Change }) {
 	const { you, isShared, push, tasks, coins, fun, lead } = view;
-	const tabs = lead ? (['board', 'store', 'history', 'group'] as const) : (['board', 'store'] as const);
+	const tabs = lead ? (['board', 'store', 'group'] as const) : (['board', 'store'] as const);
 	const [chosen, setTab] = useState<(typeof tabs)[number]>('board');
 	// Someone who is no longer a leader loses the tab they may be on.
 	const tab = tabs.find((name) => name === chosen) ?? 'board';
@@ -222,8 +221,7 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 					</section>
 				)}
 				{tab === 'store' && <StorePage view={view} change={change} />}
-				{tab === 'history' && <HistoryPage key={you.id} group={group} version={version} />}
-				{tab === 'group' && lead && <ManagePage key={visit} view={view} lead={lead} group={group} change={change} />}
+				{tab === 'group' && lead && <ManagePage key={visit} view={view} version={version} lead={lead} group={group} change={change} />}
 				{tab === 'board' && (
 					<>
 						{fun.goal && <GoalCard goal={fun.goal} />}

@@ -56,6 +56,7 @@ export function HistoryPage({ group, version }: { group: SavedGroup; version: nu
 		setHasMore(answer.ok.length === PAGE);
 	}
 
+	if (!entries && !trouble) return null;
 	const days = new Map<string, HistoryEntry[]>();
 	// A task that a leader approved later belongs where it was finished, among what happened then.
 	for (const entry of [...(entries ?? [])].sort((one, other) => Date.parse(other.at) - Date.parse(one.at))) {
@@ -64,7 +65,6 @@ export function HistoryPage({ group, version }: { group: SavedGroup; version: nu
 	}
 	return (
 		<section>
-			<h2>{text.history.title}</h2>
 			<TroubleNote trouble={trouble} />
 			{entries?.length === 0 && <p className="quiet">{text.history.nothing}</p>}
 			{[...days].map(([day, entries]) => (

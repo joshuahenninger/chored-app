@@ -259,7 +259,6 @@ export const en = {
 		board: 'Board',
 		store: 'Store',
 		group: 'Group',
-		history: 'History',
 	},
 
 	signOut: {
@@ -389,6 +388,7 @@ export const en = {
 
 	history: {
 		title: 'History',
+		has: 'What everyone did, and when',
 		nothing: 'What happens in the group shows up here.',
 		about: ({ is, title, person }: HistoryEntry) => {
 			if (is === 'settings') return 'Settings';

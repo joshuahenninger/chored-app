@@ -527,8 +527,9 @@ try {
 	await garage(laptop).waitFor({ state: 'detached' });
 	await press(laptop, 'Group');
 
-	assert.equal(await phone.getByRole('button', { name: 'History' }).count(), 0, 'only leaders have the history');
-	await press(laptop, 'History');
+	assert.equal(await phone.getByRole('button', { name: 'Group' }).count(), 0, 'only leaders have the history, and the rest of the Group tab');
+	await row('History');
+	await titled(laptop, 'History');
 	await leaves(laptop).getByText('Sam did it with Dad').first().waitFor();
 	for (const what of ['Sam claimed it', 'Sam added Dad to the team', 'Dad left the team', 'Dad joined the team']) await leaves(laptop).getByText(what).first().waitFor();
 	await dishes(laptop).getByText('Checked by Dad').waitFor();
@@ -542,7 +543,7 @@ try {
 	assert.equal(await entry('Sam', 'Dad made an invite').count(), 1, 'an open invite stays the same one');
 	await entry('Dad', 'Joined by setting up the group').waitFor();
 
-	await press(laptop, 'Group');
+	await press(laptop, 'Back');
 	await shot(laptop, 'manage');
 	await row('Repeating tasks');
 	await laptop.getByText('Every day, 12:00 AM').waitFor();

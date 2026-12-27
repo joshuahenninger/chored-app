@@ -8,6 +8,7 @@ import { type Act, AskFirst, PersonForm, Question, Sheet, TroubleNote } from './
 import { GoalCard } from './Fun.tsx';
 import type { Change } from './GroupPage.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
+import { HistoryPage } from './HistoryPage.tsx';
 import { InviteLink } from './InviteLink.tsx';
 import { PersonScreen } from './PersonScreen.tsx';
 import { Row } from './Row.tsx';
@@ -17,7 +18,7 @@ import { en as text } from './text/en.ts';
 
 /** A screen that a row of the list opens. A person's has their id. */
 interface Place {
-	is: 'person' | 'templates' | 'goal' | 'devices' | 'extras' | 'settings';
+	is: 'person' | 'templates' | 'goal' | 'devices' | 'extras' | 'history' | 'settings';
 	id?: string;
 }
 
@@ -55,8 +56,8 @@ function usePlace() {
 	return { place, last, go, back: () => history.back() };
 }
 
-/** Where leaders look after the people, the devices, and the settings. */
-export function ManagePage({ view, lead, group, change }: { view: PersonView; lead: LeaderView; group: SavedGroup; change: Change }) {
+/** Where leaders look after the people, the devices, and the settings, and see what happened. */
+export function ManagePage({ view, version, lead, group, change }: { view: PersonView; version: number; lead: LeaderView; group: SavedGroup; change: Change }) {
 	const { people, fun } = view;
 	const { goal, currency } = fun;
 	const { place, last, go, back } = usePlace();
@@ -125,6 +126,12 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 					<ExtrasForm extras={lead.extras} onSubmit={(extras) => finish('POST /extras', extras)} />
 				</Screen>
 			);
+		case 'history':
+			return (
+				<Screen title={text.history.title} onBack={back}>
+					<HistoryPage group={group} version={version} />
+				</Screen>
+			);
 		case 'settings':
 			return (
 				<Screen title={text.settings.title} onBack={back}>
@@ -168,6 +175,7 @@ export function ManagePage({ view, lead, group, change }: { view: PersonView; le
 					/>
 					<Row {...row({ is: 'devices' })} picture={<Icon icon="📱" />} title={text.devices.title} detail={text.devices.count(lead.devices.length)} />
 					<Row {...row({ is: 'extras' })} picture={<Icon icon="✨" />} title={text.extras.title} detail={text.extras.has(currency.name)} />
+					<Row {...row({ is: 'history' })} picture={<Icon icon="📜" />} title={text.history.title} detail={text.history.has} />
 					<Row {...row({ is: 'settings' })} picture={<Icon icon="⚙️" />} title={text.settings.title} detail={text.settings.has} />
 				</div>
 			</section>

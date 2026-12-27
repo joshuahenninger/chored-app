@@ -137,6 +137,10 @@ h3 {
 	font-size: 1.0625rem;
 }
 
+section > div:first-child > h3:first-child {
+	margin-top: 0;
+}
+
 p {
 	margin: 0.5rem 0;
 }

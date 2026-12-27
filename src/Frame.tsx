@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Buddies } from './Buddies.tsx';
+import { Logo } from './Logo.tsx';
 import { en as text } from './text/en.ts';
 
 /** The page around every screen that isn't somebody's own. */
@@ -8,8 +8,7 @@ export function Frame({ tagline, isPrivacy = false, children }: { tagline?: stri
 		<>
 			<header className="band">
 				<h1 className="name">
-					<Buddies pose="together" size="1.36em" />
-					Chored
+					<Logo />
 				</h1>
 				{tagline && <p>{tagline}</p>}
 			</header>

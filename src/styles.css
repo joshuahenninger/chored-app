@@ -95,15 +95,12 @@ h1 {
 }
 
 .name {
-	display: flex;
-	align-items: center;
 	padding: 0.5rem 0;
-	font-size: 2.75rem;
-	line-height: 1;
 }
 
-.name .buddies {
-	margin-right: 0.14em;
+.logo {
+	display: block;
+	width: 13.25rem;
 }
 
 .name + p {

@@ -9,7 +9,7 @@ interface Metal {
 }
 
 export const GOLD: Metal = { face: '#ffc53d', edge: '#cf8508', ridge: '#9c5f00', light: '#ffe08f', shade: '#f2ae27', ink: '#6b3d00', cheek: '#f7953f' };
-const SILVER: Metal = { face: '#d6deea', edge: '#8191a8', ridge: '#5a6a81', light: '#ffffff', shade: '#b3c0d2', ink: '#34425a', cheek: '#ee8fa0' };
+export const SILVER: Metal = { face: '#d6deea', edge: '#8191a8', ridge: '#5a6a81', light: '#ffffff', shade: '#b3c0d2', ink: '#34425a', cheek: '#ee8fa0' };
 
 /** A blank coin about 200 across, with the middle of its front at 0 0. */
 export function Blank({ metal }: { metal: Metal }) {
@@ -42,7 +42,7 @@ function Eyes({ look, ink }: { look: Look; ink: string }) {
 }
 
 /** A coin with a face. `x` and `y` are the middle of it, and `size` is its radius. */
-function Character({ metal, look, x, y, size, turn }: { metal: Metal; look: Look; x: number; y: number; size: number; turn: number }) {
+export function Character({ metal, look, x, y, size, turn }: { metal: Metal; look: Look; x: number; y: number; size: number; turn: number }) {
 	return (
 		<g className="character">
 			<g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size / 100})`} fill="none" strokeLinecap="round">

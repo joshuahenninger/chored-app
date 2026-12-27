@@ -33,7 +33,7 @@ The board is the home screen. Everyone in the group sees the same one, and it up
 - **Mine** lists what this person claimed, and what they help someone else with.
 - **Being done** shows who is working on what.
 - A task that is past its due time says **Overdue** until someone does it. It still pays the same.
-- The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their PIN, notifications, the sound, the home screen steps, signing out, and the privacy page.
+- The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their picture, their PIN, notifications, the sound, the home screen steps, signing out, and the privacy page.
 
 A leader also sees **Needs you**, with tasks to check and tickets to hand over, and **Coming up**, with the next repeating tasks and when they show up.
 
@@ -149,10 +149,11 @@ Everyone has the **Board** and **Store** tabs. Leaders also have **History** and
 ## Pictures
 
 - People, tasks, and store items can each have a picture. It is an emoji or a photo, and a person's emoji sits on a color they pick.
+- Everyone can change their own picture and color, on any device. That includes a shared one, because whoever taps a face there can already spend its coins. Leaders can change anyone's, and see in **History** when someone changed their own.
 - The picker has common emoji first, and then every emoji by category. It takes any other one that someone types, such as one with a skin tone.
 - Each emoji has many words that find it. A search takes words in any order, other forms of a word, and small misspellings.
 - A task or an item gets a matching emoji from its name, until someone picks a different one.
-- Only leaders can add photos. The page crops a photo to a small square before it sends it, which also removes where it was taken.
+- Only leaders can add photos. A member can keep a photo that a leader gave them, or pick an emoji instead. The page crops a photo to a small square before it sends it, which also removes where it was taken.
 
 ## Fun
 

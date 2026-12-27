@@ -5,7 +5,7 @@ import { Board } from './Board.tsx';
 import { leaveToApprove } from './cloudflare.ts';
 import { Coins, CurrencyContext } from './Coins.tsx';
 import { Face, GroupContext, Icon } from './Face.tsx';
-import { PersonForm, PinForm, Question, Sheet, TroubleNote } from './forms.tsx';
+import { FaceForm, PersonForm, PinForm, Question, Sheet, TroubleNote } from './forms.tsx';
 import { Frame } from './Frame.tsx';
 import { Celebration, GoalCard, Leaderboard, SoundSwitch } from './Fun.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
@@ -257,7 +257,8 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 
 /** What a person can change about themselves and the device they are holding. */
 function You({ view, group, change, onClose }: { view: PersonView; group: SavedGroup; change: Change; onClose: () => void }) {
-	const { you, isShared, canSignOut, push, fun } = view;
+	const { you, isShared, canSignOut, picksFace, push, fun } = view;
+	const [isPickingFace, setIsPickingFace] = useState(false);
 	const [isSettingPin, setIsSettingPin] = useState(false);
 	const [isSigningOut, setIsSigningOut] = useState(false);
 	const [trouble, setTrouble] = useState<Trouble>();
@@ -279,10 +280,29 @@ function You({ view, group, change, onClose }: { view: PersonView; group: SavedG
 		);
 	}
 
+	if (isPickingFace) {
+		async function saveFace(face: string) {
+			const trouble = await change('POST /face', { face });
+			if (!trouble) onClose();
+			return trouble;
+		}
+		return (
+			<Sheet key="face" title={text.picture.yours} onClose={onClose}>
+				<FaceForm person={you} onSubmit={saveFace} />
+			</Sheet>
+		);
+	}
 	if (isSettingPin) return <PinSheet person={you} view={view} change={change} onClose={onClose} />;
 	return (
 		<Sheet key="you" title={you.name} onClose={onClose}>
 			<TroubleNote trouble={trouble} />
+			{picksFace && (
+				<button className="option" onClick={() => setIsPickingFace(true)}>
+					<Icon icon="🎨" />
+					{text.picture.pick}
+					<Symbol is="next" />
+				</button>
+			)}
 			{!isShared && (
 				<button className="option" onClick={() => setIsSettingPin(true)}>
 					<Icon icon="🔒" />

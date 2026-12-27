@@ -100,7 +100,7 @@ export const en = {
 			{
 				title: 'What a group keeps',
 				says: [
-					'The names and pictures that leaders enter, and the tasks, coins, store, and history of what people did and when.',
+					'The names that leaders enter, the picture each person has, and the tasks, coins, store, and history of what people did and when.',
 					'What kind of device each person uses, such as "iPad", and about when it was last used.',
 					'Where to send notifications, for each device that turned them on.',
 					'PINs and device keys, stored scrambled. The leader who owns the account could still work out a 4-digit PIN, so pick one you use nowhere else.',
@@ -219,6 +219,8 @@ export const en = {
 
 	picture: {
 		title: 'Picture',
+		yours: 'Your picture',
+		pick: 'Change your picture',
 		search: 'Search, or type any emoji',
 		searchShort: 'Search emoji',
 		nothing: 'Nothing matches. You can type any emoji instead.',

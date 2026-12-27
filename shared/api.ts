@@ -282,6 +282,8 @@ export interface PersonView {
 	hasEqualTeams?: boolean;
 	/** Whether changing a PIN, or making someone a leader, takes the PIN of whoever does it. A group from before that doesn't ask, and doesn't say. */
 	guardsPins?: boolean;
+	/** Whether people can change their own picture. In a group from before that, only leaders can. */
+	picksFace?: boolean;
 	/**
 	 * Where this device gets notifications. Nothing, while they are off, and empty when its address stopped
 	 * working. A group from before notifications doesn't say.
@@ -298,7 +300,7 @@ export interface PersonView {
 }
 
 /** What this version of the group Worker can do. It goes up with every change that the page can notice. */
-export const ABILITY = 14;
+export const ABILITY = 15;
 
 /** What a group shows whoever is asking. A later view has a higher `version`. */
 export type GroupView = { ability: number; version: number } & (

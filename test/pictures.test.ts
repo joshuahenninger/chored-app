@@ -45,6 +45,36 @@ test('a face photo is deleted when the person changes it or leaves', async () =>
 	expect((await look(second)).status).toBe(404);
 });
 
+test('everyone can change their own picture and color, on their own device and on a shared one', async () => {
+	const sam = await family.add('Sam');
+	const [phone, tablet] = [await family.connect(sam.id), await family.connect(null)];
+	expect((await family.call(phone, 'POST /face', { face: '4🐙' })).body).toMatchObject({ picksFace: true, you: { name: 'Sam', face: '4🐙', role: 'member' } });
+	expect((await family.lead('GET /group')).people).toMatchObject([{ name: 'Dad', face: '0🦊' }, { name: 'Sam', face: '4🐙' }]);
+
+	expect((await family.call(tablet, 'POST /face', { face: '5🐙' })).status).toBe(403);
+	await family.call(tablet, 'POST /tap', { person: sam.id });
+	// Naming someone else changes nothing about them.
+	expect((await family.call(tablet, 'POST /face', { face: '5🐙', person: family.dad })).body.people).toMatchObject([{ face: '0🦊' }, { face: '5🐙' }]);
+
+	for (const face of ['5', '🐙', '5two', '5🐙🐙', '']) expect([face, (await family.call(phone, 'POST /face', { face })).status]).toEqual([face, 400]);
+	const [newest] = (await family.call(family.dad, 'GET /history')).body;
+	expect(newest).toMatchObject({ is: 'personEdited', person: 'Sam', by: null });
+});
+
+test('members keep a photo that a leader gave them, and cannot take any other', async () => {
+	const [theirs, tasks] = [await add(), await add()];
+	const { people } = await family.lead('POST /people', { name: 'Sam', role: 'member', face: `2${theirs}` });
+	await family.lead('POST /tasks', { ...DISHES, icon: tasks });
+	const phone = await family.connect(people[1]?.id ?? '');
+	const change = async (picture: string, secret = phone) => (await family.call(secret, 'POST /face', { face: `3${picture}` })).status;
+
+	expect([await change(tasks), await change(theirs)]).toEqual([403, 200]);
+	expect((await look(theirs)).status).toBe(200);
+	expect(await change('🐙')).toBe(200);
+	expect([(await look(theirs)).status, (await look(tasks)).status]).toEqual([404, 200]);
+	expect(await change(await add(), family.dad)).toBe(200);
+});
+
 test('photos that nothing uses are deleted after a day', async () => {
 	const [used, unused] = [await add(), await add()];
 	await family.lead('POST /tasks', { ...DISHES, icon: used });

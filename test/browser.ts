@@ -11,7 +11,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 
 /** What the group says it can do, when the test pretends that it is an older one. */
 let pretendAbility: number | undefined;
-const aged = (text: string) => (pretendAbility ? text.replace(/"ability":\d+/, `"ability":${pretendAbility}`).replace(/"push":(null|"[^"]*"),/, '').replace('"hasTeamwork":true,', '').replace('"canSignOut":true,', '').replace('"hasEqualTeams":true,', '').replace('"guardsPins":true,', '') : text);
+const aged = (text: string) => (pretendAbility ? text.replace(/"ability":\d+/, `"ability":${pretendAbility}`).replace(/"push":(null|"[^"]*"),/, '').replace('"hasTeamwork":true,', '').replace('"canSignOut":true,', '').replace('"hasEqualTeams":true,', '').replace('"guardsPins":true,', '').replace('"picksFace":true,', '') : text);
 let addressExists = false;
 let approve = true;
 let challenge = '';
@@ -584,6 +584,7 @@ try {
 	await phone.getByRole('link', { name: 'Privacy' }).waitFor();
 	assert.equal(await phone.getByRole('button', { name: /^Notifications/ }).count(), 0, 'an older group has no notifications to turn on');
 	assert.equal(await phone.getByRole('button', { name: /^Sign out/ }).count(), 0, 'and nobody can sign out');
+	assert.equal(await phone.getByRole('button', { name: 'Change your picture' }).count(), 0, 'and only leaders change pictures');
 	await press(phone, 'Close');
 	await press(laptop, 'You and this device');
 	await press(laptop, 'Change your PIN');
@@ -633,6 +634,21 @@ try {
 	await shot(icon, 'privacy');
 	await icon.getByRole('link', { name: 'Back to Chored' }).click();
 	await titled(icon, 'Hi, Sam');
+
+	await press(icon, 'You and this device');
+	await shot(icon, 'youPicture');
+	await press(icon, 'Change your picture');
+	await titled(icon, 'Your picture');
+	assert.ok(await icon.getByRole('button', { name: 'Save' }).isDisabled(), 'nothing is new yet');
+	assert.equal(await icon.getByText('Use a photo').count(), 0, 'only leaders add photos');
+	await icon.getByLabel('Search, or type any emoji').fill('octopus');
+	await press(icon, '🐙');
+	await icon.getByLabel('Color 5').check({ force: true });
+	await shot(icon, 'ownPicture');
+	await press(icon, 'Save');
+	await icon.getByRole('dialog').waitFor({ state: 'detached' });
+	await icon.getByRole('button', { name: 'You and this device' }).getByText('🐙').waitFor();
+	await shot(icon, 'newPicture');
 
 	await laptop.getByRole('listitem').filter({ hasText: 'Sam: ' }).first().getByRole('button', { name: 'Disconnect' }).click();
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();

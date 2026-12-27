@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
-import type { Role } from '../shared/api.ts';
+import type { Person, Role } from '../shared/api.ts';
 import { Face, randomFace } from './Face.tsx';
 import type { Trouble } from './group.ts';
 import { FacePicker } from './Picker.tsx';
@@ -147,6 +147,32 @@ export function PersonForm({ person, asksPin = false, submit, onSubmit }: Person
 			)}
 			{needsPin && <PinField label={text.pin.yours} value={yourPin} onChange={setYourPin} />}
 			<button disabled={isBusy}>{submit}</button>
+		</form>
+	);
+}
+
+/** Changes someone's own picture and color. */
+export function FaceForm({ person, onSubmit }: { person: Person; onSubmit: Act<string> }) {
+	const [face, setFace] = useState(person.face);
+	const [trouble, setTrouble] = useState<Trouble>();
+	const [isBusy, setIsBusy] = useState(false);
+
+	async function save(event: FormEvent) {
+		event.preventDefault();
+		setIsBusy(true);
+		setTrouble(await onSubmit(face));
+		setIsBusy(false);
+	}
+
+	return (
+		<form onSubmit={save}>
+			<TroubleNote trouble={trouble} />
+			<div className="who">
+				<Face face={face} size={88} />
+				<strong>{person.name}</strong>
+			</div>
+			<FacePicker face={face} takesPhotos={person.role === 'leader'} onPick={setFace} />
+			<button disabled={isBusy || face === person.face}>{text.save}</button>
 		</form>
 	);
 }

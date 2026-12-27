@@ -11,8 +11,8 @@ import { en as text } from './text/en.ts';
 const FACES_FIRST = [...FACES, ...THINGS].map(([emoji]) => emoji);
 const THINGS_FIRST = [...THINGS, ...FACES].map(([emoji]) => emoji);
 
-/** Chooses an emoji by category or by searching, any other one by typing it, or a photo. */
-function Picker({ picture, common, onPick }: { picture: string | null; common: string[]; onPick: (picture: string) => void }) {
+/** Chooses an emoji by category or by searching, any other one by typing it, or a photo. Only leaders can add photos. */
+function Picker({ picture, common, takesPhotos = true, onPick }: { picture: string | null; common: string[]; takesPhotos?: boolean; onPick: (picture: string) => void }) {
 	const group = useContext(GroupContext);
 	const [search, setSearch] = useState('');
 	const [category, setCategory] = useState<Category>('common');
@@ -59,10 +59,12 @@ function Picker({ picture, common, onPick }: { picture: string | null; common: s
 					// Enter would save the form that this is in.
 					onKeyDown={(event) => event.key === 'Enter' && event.preventDefault()}
 				/>
-				<label className="file">
-					<input type="file" accept="image/*" disabled={isBusy} onChange={(event) => void addPhoto(event.target.files?.[0])} />
-					<span>{isBusy ? text.picture.adding : text.picture.photo}</span>
-				</label>
+				{takesPhotos && (
+					<label className="file">
+						<input type="file" accept="image/*" disabled={isBusy} onChange={(event) => void addPhoto(event.target.files?.[0])} />
+						<span>{isBusy ? text.picture.adding : text.picture.photo}</span>
+					</label>
+				)}
 			</div>
 			<div className="categories">
 				{CATEGORIES.map(([one, icon]) => (
@@ -94,12 +96,12 @@ function Picker({ picture, common, onPick }: { picture: string | null; common: s
 }
 
 /** Chooses a person's picture, and the color behind it. */
-export function FacePicker({ face, onPick }: { face: string; onPick: (face: string) => void }) {
+export function FacePicker({ face, takesPhotos = true, onPick }: { face: string; takesPhotos?: boolean; onPick: (face: string) => void }) {
 	const [color = '0', picture] = [face[0], face.slice(1)];
 	return (
 		<fieldset>
 			<legend>{text.picture.title}</legend>
-			<Picker picture={picture} common={FACES_FIRST} onPick={(next) => onPick(color + next)} />
+			<Picker picture={picture} common={FACES_FIRST} takesPhotos={takesPhotos} onPick={(next) => onPick(color + next)} />
 			{!isPhoto(picture) && (
 				<div className="colors">
 					{COLORS.map((shade, index) => (

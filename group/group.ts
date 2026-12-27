@@ -7,7 +7,7 @@ import { Fun } from './fun.ts';
 import { History } from './history.ts';
 import { type Input, orNull, readAbout, readAmount, readData, readExtras, readFace, readGoal, readId, readIds, readItem, readName, readNote, readPin, readPrice, readPushAddress, readRole, readSettings, readTask, readTemplate, readTimeZone, readTitle, type TaskDetails } from './input.ts';
 import { Notifier } from './notifier.ts';
-import { Pictures } from './pictures.ts';
+import { isPhoto, Pictures } from './pictures.ts';
 import type { PushAddress } from './push.ts';
 import { type DeviceRow, type PersonRow, Records, showPerson } from './records.ts';
 import { Refusal } from './refusal.ts';
@@ -105,6 +105,7 @@ const ROUTES: Record<string, Route> = {
 	}),
 	// Anyone can tap a face that has no PIN, so a shared device can't be where one is chosen.
 	'POST /pin': own((group, _, person, input) => group.setPin(person.id, input, person.id)),
+	'POST /face': only('person', (group, { person }, input) => group.setFace(person, readFace(input))),
 	'GET /history': leader((group, { before }) => group.history.shown(Number(before ?? Number.MAX_SAFE_INTEGER))),
 	'POST /pictures': (group, caller, input) => {
 		// A new group's first leader chooses a face before they are in it.
@@ -305,6 +306,7 @@ export class Group extends DurableObject<Env> {
 					canSignOut: isOwn(caller),
 					hasEqualTeams: true,
 					guardsPins: true,
+					picksFace: true,
 					// Someone who borrows a device doesn't see where its owner's notifications go.
 					push: isOwn(caller) ? device.push && (JSON.parse(device.push) as PushAddress).endpoint : null,
 					people,
@@ -492,10 +494,21 @@ export class Group extends DurableObject<Env> {
 		// A new leader could change the PIN of whoever left this device open.
 		if (before.role === 'member' && role === 'leader') this.prove(by, guess);
 		if (before.role === 'leader' && role === 'member' && this.records.leaderCount() === 1) throw new Refusal({ is: 'lastLeader' });
-		this.records.editPerson(before.id, name, face, role);
-		if (face.slice(1) !== before.face.slice(1)) this.pictures.forgetFace(before.face);
+		this.savePerson(before, { name, face, role }, by);
 		// A face without a PIN may be open on a shared device, and must not become a leader there.
 		if (role !== before.role) this.records.endActing(before.id);
+	}
+
+	/** Changes someone's own picture and color. */
+	setFace(person: PersonRow, face: string): void {
+		const isNewPhoto = isPhoto(face.slice(1)) && face.slice(1) !== person.face.slice(1);
+		if (isNewPhoto && person.role !== 'leader') throw new Refusal({ is: 'notAllowed' });
+		this.savePerson(person, { name: person.name, face, role: person.role }, person.id);
+	}
+
+	private savePerson(before: PersonRow, { name, face, role }: Pick<PersonRow, 'name' | 'face' | 'role'>, by: string): void {
+		this.records.editPerson(before.id, name, face, role);
+		if (face.slice(1) !== before.face.slice(1)) this.pictures.forgetFace(before.face);
 		this.history.add({ what: 'person edited', by, person: before.id, details: { name, face, role, was: before.name, wasRole: before.role } });
 	}
 }

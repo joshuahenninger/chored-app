@@ -224,7 +224,7 @@ Setting up again on the same account keeps the data and makes a new leader key. 
 - Chored is a game first. It has chunky buttons that sink when pressed, round letters, and as few words as possible.
 - Blue is for anything someone can use, yellow is for coins, and red is only for treats, such as the sticker on a golden task.
 - Chored's characters are two coins with faces, a big gold one and a little silver one. They are always together, and they have no arms or legs. They stand next to the name and on the icon, bump into each other when coins land, run along the group goal, hop while something loads, and nap when the board is empty. They never carry news that the words next to them don't.
-- A group's own coin replaces the one with a C in every amount, and never replaces the characters.
+- A coin with a face is a character, and a coin with a symbol is money. Chored's money has a C stamped in darker gold. A group's own coin replaces it in every amount, and never replaces the characters.
 
 ## Home screen
 

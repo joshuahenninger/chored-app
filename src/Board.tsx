@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useState } from 'react';
-import type { Person, PersonView, Task } from '../shared/api.ts';
+import type { Person, PersonView, Task, Template } from '../shared/api.ts';
 import { doersOf, sharesOf, teamworkOf, worthOf } from '../shared/team.ts';
 import { Buddies } from './Buddies.tsx';
 import { Coins } from './Coins.tsx';
@@ -11,6 +11,7 @@ import { comingUp } from './repeats.ts';
 import { Symbol } from './Symbol.tsx';
 import { NoteForm, SuggestForm, TaskForm } from './TaskForm.tsx';
 import { TeamForm } from './Teamwork.tsx';
+import { TemplateSheet } from './TemplateSheet.tsx';
 import { en as text } from './text/en.ts';
 
 /** How many repeating tasks the board lists before they show up. */
@@ -18,7 +19,7 @@ const SOON = 5;
 /** The longest wait before looking at the clock again. A browser's timer can't count much further than three weeks. */
 const DAY = 86_400_000;
 
-type Open = { is: 'add' } | { is: 'edit' | 'sendBack' | 'assign' | 'team'; task: Task };
+type Open = { is: 'add' } | { is: 'edit' | 'sendBack' | 'assign' | 'team'; task: Task } | { is: 'template'; template: Template };
 
 export function Board({ view, change }: { view: PersonView; change: Change }) {
 	const { you, people, tasks, tickets, lead, hasEqualTeams } = view;
@@ -54,6 +55,11 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 	const button = (label: string, onClick: () => void, className = 'small') => (
 		<button className={className} disabled={isBusy} onClick={onClick}>
 			{label}
+		</button>
+	);
+	const pencil = (onClick: () => void) => (
+		<button className="tool" aria-label={text.board.edit} onClick={onClick}>
+			<Symbol is="edit" />
 		</button>
 	);
 	/** Says how a team is paid for a task. */
@@ -191,11 +197,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 							task,
 							<>
 								{(!task.reserved || task.reserved === you.id) && button(text.board.claim, () => void act('POST /tasks/claim', { task: task.id }), 'small go')}
-								{lead && (
-									<button className="tool" aria-label={text.board.edit} onClick={() => setOpen({ is: 'edit', task })}>
-										<Symbol is="edit" />
-									</button>
-								)}
+								{lead && pencil(() => setOpen({ is: 'edit', task }))}
 							</>,
 						),
 					)}
@@ -211,13 +213,14 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 			</Section>
 
 			<Section title={text.board.comingUp} count={soon.length}>
-				{soon.map(({ id, title, icon, next }) => (
-					<li key={id}>
-						<Icon icon={icon} />
+				{soon.map((template) => (
+					<li key={template.id}>
+						<Icon icon={template.icon} />
 						<div>
-							<strong>{title}</strong>
-							<small>{text.board.showsUp(new Date(next))}</small>
+							<strong>{template.title}</strong>
+							<small>{text.board.showsUp(new Date(template.next))}</small>
 						</div>
+						<div className="actions">{pencil(() => setOpen({ is: 'template', template }))}</div>
 					</li>
 				))}
 			</Section>
@@ -247,6 +250,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 					)}
 				</Sheet>
 			)}
+			{open?.is === 'template' && lead && <TemplateSheet template={open.template} lead={lead} people={people} save={save} onClose={close} />}
 			{open?.is === 'sendBack' && (
 				<Sheet title={text.board.sendBack} onClose={close}>
 					<NoteForm label={text.board.whatIsLeft} submit={text.board.sendBack} onSubmit={(note) => save('POST /tasks/send-back', { task: open.task.id, note })} />

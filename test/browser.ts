@@ -559,6 +559,17 @@ try {
 	await laptop.getByRole('dialog', { name: 'Delete Feed the cat?' }).getByRole('button', { name: 'Delete the task' }).click();
 	await titled(laptop, 'Coming up');
 	await shot(laptop, 'comingUp');
+	const soon = laptop.getByRole('listitem').filter({ hasText: 'Shows up' });
+	await soon.getByRole('button', { name: 'Edit' }).click();
+	const repeating = laptop.getByRole('dialog', { name: 'Edit the repeating task' });
+	await shot(laptop, 'editComingUp');
+	await repeating.getByLabel('Task', { exact: true }).fill('Feed the cats');
+	await repeating.getByRole('button', { name: 'Save' }).click();
+	await soon.getByText('Feed the cats').waitFor();
+	await soon.getByRole('button', { name: 'Edit' }).click();
+	await repeating.getByLabel('Task', { exact: true }).fill('Feed the cat');
+	await repeating.getByRole('button', { name: 'Save' }).click();
+	await soon.getByText('Feed the cat', { exact: true }).waitFor();
 	await press(laptop, 'Group');
 	await row('Repeating tasks');
 	await row('Feed the cat');

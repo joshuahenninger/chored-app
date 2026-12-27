@@ -4,7 +4,7 @@ import { Buddies } from './Buddies.tsx';
 import { Coins } from './Coins.tsx';
 import { ExtrasForm, GoalForm } from './ExtrasForms.tsx';
 import { Face, Icon, randomFace } from './Face.tsx';
-import { type Act, AskFirst, PersonForm, Question, Sheet, TroubleNote } from './forms.tsx';
+import { type Act, PersonForm, Question, Sheet, TroubleNote } from './forms.tsx';
 import { GoalCard } from './Fun.tsx';
 import type { Change } from './GroupPage.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
@@ -13,7 +13,7 @@ import { InviteLink } from './InviteLink.tsx';
 import { PersonScreen } from './PersonScreen.tsx';
 import { Row } from './Row.tsx';
 import { Symbol } from './Symbol.tsx';
-import { TaskForm } from './TaskForm.tsx';
+import { TemplateSheet } from './TemplateSheet.tsx';
 import { en as text } from './text/en.ts';
 
 /** A screen that a row of the list opens. A person's has their id. */
@@ -238,15 +238,7 @@ function Templates({ lead, people, change }: { lead: LeaderView; people: Person[
 					</Row>
 				))}
 			</section>
-			{open && (
-				<Sheet title={text.templates.edit} onClose={() => setOpen(undefined)}>
-					<p className="quiet">{text.templates.editMeans}</p>
-					<TaskForm start={{ template: open }} lead={lead} people={people} submit={text.save} onSubmit={(details) => save('POST /templates/edit', { ...details, template: open.id })} />
-					<AskFirst label={text.templates.remove} title={text.templates.removeTitle(open.title)} onYes={() => save('POST /templates/remove', { template: open.id })}>
-						<p>{text.templates.removeMeans}</p>
-					</AskFirst>
-				</Sheet>
-			)}
+			{open && <TemplateSheet template={open} lead={lead} people={people} save={save} onClose={() => setOpen(undefined)} />}
 		</>
 	);
 }

@@ -33,7 +33,7 @@ The board is the home screen. Everyone in the group sees the same one, and it up
 - **Mine** lists what this person claimed, and what they help someone else with.
 - **Being done** shows who is working on what.
 - A task that is past its due time says **Overdue** until someone does it. It still pays the same.
-- The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their picture, their PIN, notifications, the sound, the home screen steps, signing out, and the privacy page.
+- The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their picture, their PIN, notifications, the sound, the home screen steps, and signing out.
 
 A leader also sees **Needs you**, with tasks to check and tickets to hand over, and **Coming up**, with the next repeating tasks and when they show up. A task that is still on the board isn't in **Coming up** too.
 
@@ -290,7 +290,7 @@ interface Ticket { id: string; person: string; item: string; title: string; icon
 - The page contacts only its own address, the installer, Cloudflare, and the group's Worker. It has no analytics or ads.
 - Notifications go through the push service of the company that made the browser, such as Apple, Google, or Mozilla. The group encrypts each one for a single device, so that company sees only that the group sent one, and when. The group makes its own key for this and sends to no other addresses.
 - The leader who owns the Cloudflare account can read and change everything in it. PINs are hashed, but there are only 10,000 of them, so that leader could work one out.
-- A privacy page says all of this in plain words. It opens without a group.
+- A privacy page says all of this in plain words. It opens without a group, and the bottom of every screen links to it.
 
 ## Updates
 

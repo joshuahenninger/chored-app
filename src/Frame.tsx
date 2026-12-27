@@ -15,12 +15,16 @@ export function Frame({ tagline, isPrivacy = false, children }: { tagline?: stri
 			</header>
 			<main>
 				{children}
-				{!isPrivacy && (
-					<footer>
-						<a href="#privacy">{text.privacy.title}</a>
-					</footer>
-				)}
+				{!isPrivacy && <Footer />}
 			</main>
 		</>
+	);
+}
+
+export function Footer() {
+	return (
+		<footer>
+			<a href="#privacy">{text.privacy.title}</a>
+		</footer>
 	);
 }

@@ -6,7 +6,7 @@ import { leaveToApprove } from './cloudflare.ts';
 import { Coins, CurrencyContext } from './Coins.tsx';
 import { Face, GroupContext, Icon } from './Face.tsx';
 import { FaceForm, PersonForm, PinForm, Question, Sheet, TroubleNote } from './forms.tsx';
-import { Frame } from './Frame.tsx';
+import { Footer, Frame } from './Frame.tsx';
 import { Celebration, GoalCard, Leaderboard, SoundSwitch } from './Fun.tsx';
 import { ask, type SavedGroup, type Trouble } from './group.ts';
 import { HistoryPage } from './HistoryPage.tsx';
@@ -231,6 +231,7 @@ function Home({ view, version, canUpdate, group, change }: { view: PersonView; v
 						{fun.leaderboard && <Leaderboard leaderboard={fun.leaderboard} people={view.people} />}
 					</>
 				)}
+				<Footer />
 			</main>
 
 			<nav>
@@ -323,11 +324,6 @@ function You({ view, group, change, onClose }: { view: PersonView; group: SavedG
 					<Symbol is="next" />
 				</button>
 			)}
-			<a className="option" href="#privacy">
-				<Icon icon="🛡️" />
-				{text.privacy.title}
-				<Symbol is="next" />
-			</a>
 		</Sheet>
 	);
 }

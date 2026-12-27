@@ -589,7 +589,7 @@ try {
 	assert.equal(await teamwork.count(), 0, 'an older group has no teamwork to set');
 	await press(laptop, 'Close');
 	await press(phone, 'You and this device');
-	await phone.getByRole('link', { name: 'Privacy' }).waitFor();
+	await phone.getByRole('dialog').getByRole('button', { name: /^Sound/ }).waitFor();
 	assert.equal(await phone.getByRole('button', { name: /^Notifications/ }).count(), 0, 'an older group has no notifications to turn on');
 	assert.equal(await phone.getByRole('button', { name: /^Sign out/ }).count(), 0, 'and nobody can sign out');
 	assert.equal(await phone.getByRole('button', { name: 'Change your picture' }).count(), 0, 'and only leaders change pictures');
@@ -636,7 +636,8 @@ try {
 	await press(icon, 'Join');
 	await press(icon, "Yes, I'm Sam");
 	await titled(icon, 'Hi, Sam');
-	await press(icon, 'You and this device');
+	await icon.getByRole('link', { name: 'Privacy' }).scrollIntoViewIfNeeded();
+	await shot(icon, 'footer');
 	await icon.getByRole('link', { name: 'Privacy' }).click();
 	await titled(icon, 'Who has your data');
 	await shot(icon, 'privacy');
@@ -736,7 +737,8 @@ try {
 	await icon.getByLabel('Your PIN').pressSequentially('2468');
 	await titled(icon, 'Hi, Dad');
 	await press(icon, 'You and this device');
-	await icon.getByRole('link', { name: 'Privacy' }).waitFor();
+	await icon.getByRole('dialog').getByRole('button', { name: /^Sound/ }).waitFor();
+	assert.equal(await icon.getByRole('dialog').getByRole('link').count(), 0, 'the privacy page is not in the menu');
 	assert.equal(await icon.getByRole('button', { name: /PIN|Notifications/ }).count(), 0, "someone else's device has nothing of theirs to change");
 	await shot(icon, 'youBorrowed');
 	await icon.getByRole('dialog').getByRole('button', { name: /^Sign out/ }).click();

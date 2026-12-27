@@ -318,7 +318,7 @@ try {
 	await press(laptop, 'Add');
 	await laptop.getByRole('dialog').waitFor({ state: 'detached' });
 	await phone.getByRole('listitem').filter({ hasText: 'Feed the cat' }).getByRole('button', { name: 'Claim' }).waitFor();
-	await titled(laptop, 'Coming up');
+	assert.equal(await laptop.getByRole('heading', { name: 'Coming up' }).count(), 0, 'a repeating task that is on the board already is not coming up');
 
 	await press(laptop, 'Store');
 	await press(laptop, 'Add an item');
@@ -552,6 +552,14 @@ try {
 	for (const day of ['Sun', 'Tue', 'Thu', 'Fri', 'Sat']) await laptop.getByRole('checkbox', { name: day }).uncheck({ force: true });
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
 	await laptop.getByText('Mon and Wed, 12:00 AM').waitFor();
+	await press(laptop, 'Board');
+	await laptop.getByRole('listitem').filter({ hasText: 'Feed the cat' }).getByRole('button', { name: 'Edit' }).click();
+	await press(laptop, 'Delete the task');
+	await laptop.getByRole('dialog', { name: 'Delete Feed the cat?' }).getByRole('button', { name: 'Delete the task' }).click();
+	await titled(laptop, 'Coming up');
+	await shot(laptop, 'comingUp');
+	await press(laptop, 'Group');
+	await row('Repeating tasks');
 	await row('Feed the cat');
 	await press(laptop, 'Stop repeating it');
 	const stopping = laptop.getByRole('dialog', { name: 'Stop repeating Feed the cat?' });

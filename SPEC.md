@@ -35,7 +35,7 @@ The board is the home screen. Everyone in the group sees the same one, and it up
 - A task that is past its due time says **Overdue** until someone does it. It still pays the same.
 - The person's face, coins, and streak are at the top, and the group goal is under them. Tapping the face opens what belongs to that person and device: their picture, their PIN, notifications, the sound, the home screen steps, signing out, and the privacy page.
 
-A leader also sees **Needs you**, with tasks to check and tickets to hand over, and **Coming up**, with the next repeating tasks and when they show up.
+A leader also sees **Needs you**, with tasks to check and tickets to hand over, and **Coming up**, with the next repeating tasks and when they show up. A task that is still on the board isn't in **Coming up** too.
 
 ## Creating a task
 

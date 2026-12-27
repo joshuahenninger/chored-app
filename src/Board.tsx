@@ -7,6 +7,7 @@ import { Face, Icon } from './Face.tsx';
 import { AskFirst, Sheet, TroubleNote } from './forms.tsx';
 import type { Change } from './GroupPage.tsx';
 import type { Trouble } from './group.ts';
+import { comingUp } from './repeats.ts';
 import { Symbol } from './Symbol.tsx';
 import { NoteForm, SuggestForm, TaskForm } from './TaskForm.tsx';
 import { TeamForm } from './Teamwork.tsx';
@@ -97,6 +98,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 	const open_ = tasks.filter(({ state }) => state.is === 'open');
 	const isQuiet = open_.length + mine.length + needsYou.length + asked.length === 0;
 	const beingDone = inHand.filter((task) => !isYours(task));
+	const soon = lead ? comingUp(lead.templates, tasks).slice(0, SOON) : [];
 
 	/** Says who else is on a task, what a leader said about it, and when it runs out. */
 	function howMineGoes(task: Task): string {
@@ -208,19 +210,17 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 				{beingDone.map((task) => card(task, changeWho(task), (task.state.is === 'done' ? text.board.doneBy : text.board.doing)(doerNames(task))))}
 			</Section>
 
-			{lead && (
-				<Section title={text.board.comingUp} count={lead.templates.length}>
-					{lead.templates.slice(0, SOON).map(({ id, title, icon, next }) => (
-						<li key={id}>
-							<Icon icon={icon} />
-							<div>
-								<strong>{title}</strong>
-								<small>{text.board.showsUp(new Date(next))}</small>
-							</div>
-						</li>
-					))}
-				</Section>
-			)}
+			<Section title={text.board.comingUp} count={soon.length}>
+				{soon.map(({ id, title, icon, next }) => (
+					<li key={id}>
+						<Icon icon={icon} />
+						<div>
+							<strong>{title}</strong>
+							<small>{text.board.showsUp(new Date(next))}</small>
+						</div>
+					</li>
+				))}
+			</Section>
 
 			{open?.is === 'add' && (
 				<Sheet title={lead ? text.task.add : text.task.suggest} onClose={close}>

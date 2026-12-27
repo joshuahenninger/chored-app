@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import type { HistoryEntry, Person, Schedule } from '../shared/api.ts';
-import { startFamily } from './family.ts';
+import { comingUp } from '../src/repeats.ts';
+import { type Lead, startFamily } from './family.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -54,6 +55,22 @@ test('a template can let missed tasks add up', async () => {
 	await toDay(3);
 	expect((await now()).tasks).toHaveLength(4);
 	expect((await aboutDishes()).map(({ is }) => is)).toEqual(['repeatAdded']);
+});
+
+test('a repeating task is coming up only while it is off the board', async () => {
+	const soon = ({ lead, tasks }: Lead) => comingUp(lead.templates, tasks).map(({ title }) => title);
+	await family.lead('POST /templates', { ...DISHES, title: 'Trash', schedule: { ...EVERY_DAY, days: [new Date().getUTCDay()] } });
+	const { tasks } = await family.lead('POST /templates', { ...DISHES, checked: true });
+	const task = tasks.find(({ title }) => title === 'Dishes')?.id;
+	expect(tasks).toHaveLength(2);
+	expect(soon(await now())).toEqual([]);
+	await call(phone, 'POST /tasks/claim', { task });
+	expect(soon(await now())).toEqual([]);
+	await call(phone, 'POST /tasks/done', { task });
+	expect(soon(await now())).toEqual([]);
+	expect(soon(await family.lead('POST /tasks/approve', { task }))).toEqual(['Dishes']);
+	await toDay(1);
+	expect(soon(await now())).toEqual([]);
 });
 
 test('after a long silence only the latest one shows up', async () => {

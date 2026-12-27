@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { Person } from '../shared/api.ts';
 import { leaveToApprove } from './cloudflare.ts';
-import { Buddy } from './Buddy.tsx';
+import { Buddies } from './Buddies.tsx';
 import { Face, GroupContext } from './Face.tsx';
 import { Frame } from './Frame.tsx';
 import { GroupPage } from './GroupPage.tsx';
@@ -29,7 +29,7 @@ function Body({ screen, show }: { screen: Exclude<Screen, { is: 'group' }>; show
 		case 'working':
 			return (
 				<section role="status" className="working">
-					<Buddy mood="smile" size="8rem" hasBody />
+					<Buddies pose="rolling" size="12rem" />
 					<p>{text.working[screen.on]}</p>
 				</section>
 			);

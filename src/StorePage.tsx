@@ -1,6 +1,6 @@
 import { type FormEvent, useContext, useState } from 'react';
 import type { PersonView, StoreItem } from '../shared/api.ts';
-import { Buddy } from './Buddy.tsx';
+import { Buddies } from './Buddies.tsx';
 import { Coins, CurrencyContext } from './Coins.tsx';
 import { Icon } from './Face.tsx';
 import { type Act, Question, Sheet, TroubleNote } from './forms.tsx';
@@ -90,7 +90,7 @@ export function StorePage({ view, change }: { view: PersonView; change: Change }
 				</div>
 				{store.length === 0 && (
 					<div className="nothing">
-						<Buddy mood="asleep" size="9rem" hasBody />
+						<Buddies pose="asleep" size="12rem" />
 						<h3>{text.store.empty}</h3>
 						{lead && <p>{text.store.emptyLeader}</p>}
 					</div>

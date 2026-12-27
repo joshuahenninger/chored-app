@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import type { Person, PersonView, Task } from '../shared/api.ts';
 import { doersOf, sharesOf, teamworkOf, worthOf } from '../shared/team.ts';
-import { Buddy } from './Buddy.tsx';
+import { Buddies } from './Buddies.tsx';
 import { Coins } from './Coins.tsx';
 import { Face, Icon } from './Face.tsx';
 import { AskFirst, Sheet, TroubleNote } from './forms.tsx';
@@ -178,7 +178,7 @@ export function Board({ view, change }: { view: PersonView; change: Change }) {
 				{open_.length === 0 && !isQuiet && <p className="quiet">{text.board.nothingOpen}</p>}
 				{isQuiet && (
 					<div className="nothing">
-						<Buddy mood="asleep" size="9rem" hasBody />
+						<Buddies pose="asleep" size="12rem" />
 						<h3>{lead ? text.board.allClear : text.board.allDone}</h3>
 						<p>{lead ? text.board.addSome : text.board.goPlay}</p>
 					</div>

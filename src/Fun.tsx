@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import type { FunView, Goal, Person } from '../shared/api.ts';
-import { Buddy } from './Buddy.tsx';
+import { Buddies } from './Buddies.tsx';
 import { Coin, Coins, CurrencyContext } from './Coins.tsx';
 import { Face, Icon } from './Face.tsx';
 import { isMuted, playCoins, setMuted } from './sound.ts';
@@ -65,7 +65,7 @@ export function Celebration({ person, coins, goal }: { person: string; coins: nu
 		<div className="party">
 			{/* The status stays on the page, because a screen reader only announces words that appear in one it already knows. */}
 			<div className={party && 'win'} onClick={() => setParty(undefined)}>
-				{party && <Buddy mood="cheer" size="9rem" hasBody />}
+				{party && <Buddies pose="cheer" size="12rem" />}
 				<p role="status">{party?.says}</p>
 			</div>
 			{party && (
@@ -99,13 +99,15 @@ export function SoundSwitch() {
 }
 
 export function GoalCard({ goal }: { goal: Goal }) {
+	const done = Math.min(1, goal.earned / goal.amount) * 100;
 	return (
 		<section className="goal">
 			<h2>{goal.title}</h2>
 			<div className="race">
 				<progress max={goal.amount} value={goal.earned} aria-label={text.fun.goal} />
-				<span className="runner" style={{ left: `${Math.min(1, goal.earned / goal.amount) * 100}%` }}>
-					<Buddy mood={goal.isReached ? 'cheer' : 'smile'} size="1.875rem" />
+				{/* The coins start inside the left end of the bar and finish inside the right end. */}
+				<span className="runner" style={{ left: `${done}%`, translate: `-${done}%` }}>
+					<Buddies pose="together" size="2.625rem" />
 				</span>
 				<Icon icon={goal.icon ?? '🎯'} />
 			</div>

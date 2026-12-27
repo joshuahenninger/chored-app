@@ -102,15 +102,15 @@ h1 {
 	line-height: 1;
 }
 
-.name .buddy {
-	margin: 0.12em 0.02em 0;
+.name .buddies {
+	margin-right: 0.14em;
 }
 
 .name + p {
 	margin-top: 0;
 }
 
-.buddy {
+.buddies {
 	display: block;
 	flex: none;
 }
@@ -752,15 +752,27 @@ legend {
 	color: var(--quiet);
 }
 
-.working .buddy {
+.working .buddies {
+	overflow: visible;
 	margin-top: 1rem;
+}
+
+.character {
+	transform-box: fill-box;
 	transform-origin: bottom;
+}
+
+.working .character {
 	animation: hop 0.9s ease-in-out infinite;
+}
+
+.working .character:last-child {
+	animation-delay: 0.15s;
 }
 
 @keyframes hop {
 	30% {
-		transform: translateY(-1.25rem) scaleY(1.04);
+		transform: translateY(-16%) scaleY(1.04);
 	}
 
 	60%,
@@ -1200,8 +1212,8 @@ nav button[aria-current='true'] {
 
 .runner {
 	position: absolute;
-	translate: -50% 0;
-	transition: left 0.6s ease-out;
+	transition: 0.6s ease-out;
+	transition-property: left, translate;
 }
 
 progress {
@@ -1340,6 +1352,15 @@ section:has(> .podium:last-child) {
 	overflow-wrap: anywhere;
 }
 
+.win .character {
+	--toward: 3.5%;
+	animation: bump 0.8s ease-in-out infinite;
+}
+
+.win .character:last-child {
+	--toward: -8.5%;
+}
+
 .party div > span {
 	z-index: 1;
 	position: absolute;
@@ -1351,6 +1372,12 @@ section:has(> .podium:last-child) {
 @keyframes fall {
 	to {
 		transform: translateY(calc(100vh + 6rem)) rotate(540deg);
+	}
+}
+
+@keyframes bump {
+	50% {
+		transform: translate(var(--toward), -5%);
 	}
 }
 
@@ -1374,7 +1401,8 @@ section:has(> .podium:last-child) {
 
 	.win,
 	.win::before,
-	.working .buddy {
+	.win .character,
+	.working .character {
 		animation: none;
 	}
 

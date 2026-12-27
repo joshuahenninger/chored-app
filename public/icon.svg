@@ -1,18 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-	<rect width="512" height="512" fill="#1f7bf0" />
-	<g transform="translate(55 64) scale(5.030) rotate(-7 40 40)">
-		<circle cx="40" cy="46" r="36" fill="#cf8508" />
-		<path d="M73.4 51.5v8M68.4 60.2v8M61.2 67.1v8M52.3 71.8v8M40 74v8M27.7 71.8v8M18.8 67.1v8M11.6 60.2v8M6.6 51.5v8" stroke="#9c5f00" stroke-width="2.4" />
-		<circle cx="40" cy="38" r="36" fill="#ffc53d" />
-		<circle cx="40" cy="38" r="30.5" fill="none" stroke="#ffe08f" stroke-width="3.4" />
-		<g fill="#ff9d5c" opacity="0.8">
-			<circle cx="19.5" cy="45" r="4.6" />
-			<circle cx="60.5" cy="45" r="4.6" />
-		</g>
-		<ellipse cx="29" cy="31" rx="5.4" ry="7.4" fill="#6b3d00" />
-		<circle cx="31" cy="28" r="2.2" fill="#fff" />
-		<path d="M45.5 32.5q6-6.5 12 0" fill="none" stroke="#6b3d00" stroke-width="4.8" stroke-linecap="round" />
-		<path d="M24.5 43Q40 48 55.5 43 54.5 62.5 40 62.5 25.5 62.5 24.5 43Z" fill="#6b3d00" />
-		<path d="M30.5 57.5q9.5-7.5 19 0-3.500 5-9.500 5t-9.500-5Z" fill="#ff7d6b" />
-	</g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill="#1f7bf0" d="M0 0h512v512H0z"/><g transform="translate(212 206) rotate(-8) scale(1.56)" fill="none" stroke-linecap="round"><g fill="none" stroke-linecap="round"><path d="M101.7 20C101.7 55.4 81.6 87.5 50.7 105.2C19.7 122.9-17.6 122.7-48.6 105C-79.5 87.3-100.2 55.4-100.2 20C-100.2-15.4-79.9-48-49-65.7C-18-83.4 19.9-83.1 50.8-65.4C81.7-47.7 101.7-15.4 101.7 20Z" fill="#cf8508"></path><path d="M96 28v13M88 49v15M75 69v12M58 84v14M35 96v13M12 102v15M-12 102v12M-37 96v14M-58 84v13M-76 68v15M-88 49v12M-96 28v14" stroke="#9c5f00" stroke-width="5"></path><path d="M101.3 0C101.3 35.2 80.7 67.3 49.7 84.8C18.8 102.4-19 102.8-50 85.3C-80.9 67.7-100.7 35.2-100.7 0C-100.7-35.2-81.3-68.3-50.3-85.9C-19.4-103.4 18-101.1 49-83.5C79.9-65.9 101.3-35.2 101.3 0Z" fill="#ffc53d"></path><path d="M-84 14Q-90-30-58-62Q-30-88 8-86M28-82Q34-80 38-78" stroke="#ffe08f" stroke-width="8"></path><path d="M85 6Q84 50 46 74Q22 88-6 86" stroke="#f2ae27" stroke-width="8"></path></g><path d="M-62 10l-5 9M-51 12l-5 9M60 6l5 9M49 9l5 9" stroke="#f7953f" stroke-width="5.5"></path><path d="M-41-14Q-27-38-12-15M11-17Q26-41 41-18" stroke="#6b3d00" stroke-width="11"></path><path d="M-44 15Q2 31 47 11Q46 63 5 65Q-37 65-44 15Z" fill="#6b3d00"></path><path d="M-24 54Q2 34 32 51Q22 65 5 65Q-14 65-24 54Z" fill="#ff7d6b"></path></g><circle cx="366" cy="366" r="116" fill="#1f7bf0"/><g transform="translate(366 358) rotate(8) scale(0.98)" fill="none" stroke-linecap="round"><g fill="none" stroke-linecap="round"><path d="M101.7 20C101.7 55.4 81.6 87.5 50.7 105.2C19.7 122.9-17.6 122.7-48.6 105C-79.5 87.3-100.2 55.4-100.2 20C-100.2-15.4-79.9-48-49-65.7C-18-83.4 19.9-83.1 50.8-65.4C81.7-47.7 101.7-15.4 101.7 20Z" fill="#8191a8"></path><path d="M96 28v13M88 49v15M75 69v12M58 84v14M35 96v13M12 102v15M-12 102v12M-37 96v14M-58 84v13M-76 68v15M-88 49v12M-96 28v14" stroke="#5a6a81" stroke-width="5"></path><path d="M101.3 0C101.3 35.2 80.7 67.3 49.7 84.8C18.8 102.4-19 102.8-50 85.3C-80.9 67.7-100.7 35.2-100.7 0C-100.7-35.2-81.3-68.3-50.3-85.9C-19.4-103.4 18-101.1 49-83.5C79.9-65.9 101.3-35.2 101.3 0Z" fill="#d6deea"></path><path d="M-84 14Q-90-30-58-62Q-30-88 8-86M28-82Q34-80 38-78" stroke="#ffffff" stroke-width="8"></path><path d="M85 6Q84 50 46 74Q22 88-6 86" stroke="#b3c0d2" stroke-width="8"></path></g><path d="M-62 10l-5 9M-51 12l-5 9M60 6l5 9M49 9l5 9" stroke="#ee8fa0" stroke-width="5.5"></path><ellipse cx="-25" cy="-18" rx="12.5" ry="19.5" fill="#34425a"></ellipse><ellipse cx="24" cy="-21" rx="13" ry="20.5" fill="#34425a"></ellipse><g fill="#fff"><circle cx="-20" cy="-26" r="4.6"></circle><circle cx="29" cy="-29" r="4.8"></circle></g><path d="M-44 15Q2 31 47 11Q46 63 5 65Q-37 65-44 15Z" fill="#34425a"></path><path d="M-24 54Q2 34 32 51Q22 65 5 65Q-14 65-24 54Z" fill="#ff7d6b"></path></g></svg>

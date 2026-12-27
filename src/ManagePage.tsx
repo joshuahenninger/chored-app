@@ -1,6 +1,6 @@
 import { type FormEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Device, GroupSettings, LeaderView, Person, PersonView, Template } from '../shared/api.ts';
-import { Buddy } from './Buddy.tsx';
+import { Buddies } from './Buddies.tsx';
 import { Coins } from './Coins.tsx';
 import { ExtrasForm, GoalForm } from './ExtrasForms.tsx';
 import { Face, Icon, randomFace } from './Face.tsx';
@@ -215,7 +215,7 @@ function Templates({ lead, people, change }: { lead: LeaderView; people: Person[
 	if (lead.templates.length === 0) {
 		return (
 			<div className="nothing">
-				<Buddy mood="asleep" size="9rem" hasBody />
+				<Buddies pose="asleep" size="12rem" />
 				<h3>{text.templates.none}</h3>
 				<p>{text.templates.how}</p>
 			</div>

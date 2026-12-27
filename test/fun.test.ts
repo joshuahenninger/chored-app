@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest';
 import { weekStart } from '../group/schedule.ts';
 import type { Extras, Person, Task } from '../shared/api.ts';
+import { placesOf } from '../src/places.ts';
 import { startFamily } from './family.ts';
 
 const HOUR = 3_600_000;
@@ -155,6 +156,15 @@ test('the leaderboard starts off, ranks what was earned and not what is left, an
 	]);
 	await family.cloudflare.skipAhead(sunday + 7 * DAY + HOUR - Date.now());
 	expect((await samNow()).fun.leaderboard.map(({ earned }: { earned: number }) => earned)).toEqual([0, 0]);
+});
+
+test('people who earned the same share a place, and the next place skips ahead', () => {
+	const places = (...amounts: number[]) => placesOf(amounts.map((earned) => ({ earned }))).map(({ place, earned, people }) => [place, earned, people.length]);
+	expect(places(29, 12, 5)).toEqual([[1, 29, 1], [2, 12, 1], [3, 5, 1]]);
+	expect(places(29, 5, 5)).toEqual([[1, 29, 1], [2, 5, 2]]);
+	expect(places(29, 29, 5)).toEqual([[1, 29, 2], [3, 5, 1]]);
+	expect(places(0, 0, 0)).toEqual([[1, 0, 3]]);
+	expect(places(29, 12, 5, 5, 3)).toEqual([[1, 29, 1], [2, 12, 1], [3, 5, 2], [5, 3, 1]]);
 });
 
 test('a group names its own currency, and only leaders change the extras', async () => {

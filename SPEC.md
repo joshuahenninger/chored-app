@@ -164,7 +164,7 @@ Version 1 has all of these. A leader can turn each extra off.
 - **Bonus tasks.** Once a day at most, a random unclaimed task turns golden and pays double, at a random time between 9:00 and 17:00. A leader can also make one golden. It stays golden until it is paid.
 - **Group goal.** A leader names a shared reward and an amount. Every coin anyone earns from a task counts toward it from the moment it is set, and nobody's own coins are spent. Coins that a leader gives don't count.
 - **Streaks.** A day counts when a person finishes at least one task. It counts for the day that **Done** was selected, for everyone on the team, so a slow check never breaks a streak. One missed day is forgiven, and then the next seven days have to go by before another one is. A task that is sent back stops counting.
-- **Leaderboard.** Coins earned from tasks this week, starting over on Sunday. It ranks earnings and not balances, so spending never lowers anyone's place. The top three stand on a podium. It starts off, because the youngest usually loses at home.
+- **Leaderboard.** Coins earned from tasks this week, starting over on Sunday. It ranks earnings and not balances, so spending never lowers anyone's place. The top three stand on a podium. People who earned the same share a step, and the next place skips ahead, so two who tie for first are followed by a third. It starts off, because the youngest usually loses at home.
 
 ## Notifications
 

@@ -657,6 +657,9 @@ try {
 	await icon.getByRole('dialog').waitFor({ state: 'detached' });
 	await icon.getByRole('button', { name: 'You and this device' }).getByText('🐙').waitFor();
 	await shot(icon, 'newPicture');
+	const second = icon.locator('.podium > li').filter({ hasText: 'each' });
+	for (const name of ['Dad', 'Kim']) await second.getByText(name, { exact: true }).waitFor();
+	assert.equal(await second.getAttribute('value'), '2', 'people who earned the same share a step');
 
 	await laptop.getByRole('listitem').filter({ hasText: 'Sam: ' }).first().getByRole('button', { name: 'Disconnect' }).click();
 	await laptop.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();

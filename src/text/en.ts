@@ -341,6 +341,8 @@ export const en = {
 		soFar: (earned: number, amount: number) => `${earned.toLocaleString('en')} of ${amount.toLocaleString('en')}, earned together`,
 		done: 'You all did it!',
 		leaderboard: 'Earned this week',
+		/** After an amount that everyone on a step earned. */
+		each: 'each',
 	},
 
 	goal: {

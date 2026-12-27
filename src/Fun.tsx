@@ -3,6 +3,7 @@ import type { FunView, Goal, Person } from '../shared/api.ts';
 import { Buddies } from './Buddies.tsx';
 import { Coin, Coins, CurrencyContext } from './Coins.tsx';
 import { Face, Icon } from './Face.tsx';
+import { placesOf } from './places.ts';
 import { isMuted, playCoins, setMuted } from './sound.ts';
 import { en as text } from './text/en.ts';
 
@@ -10,7 +11,7 @@ import { en as text } from './text/en.ts';
 const MOST_FALLING = 150;
 /** The slowest a coin falls, in seconds. */
 const SLOWEST = 2.4;
-/** How many people fit on the podium. */
+/** How many places the podium has. */
 const PODIUM = 3;
 
 interface Party {
@@ -116,39 +117,50 @@ export function GoalCard({ goal }: { goal: Goal }) {
 	);
 }
 
-/** The three who earned the most stand on a podium, and everyone else is under it. */
+/** The first three places stand on a podium, where people who tie share a step. Everyone else is under it. */
 export function Leaderboard({ leaderboard, people }: { leaderboard: NonNullable<FunView['leaderboard']>; people: Person[] }) {
-	const ranked = leaderboard.flatMap(({ person, earned }) => {
-		const who = people.find(({ id }) => id === person);
-		return who ? [{ ...who, earned }] : [];
-	});
-	const others = ranked.slice(PODIUM);
+	const places = placesOf(
+		leaderboard.flatMap(({ person, earned }) => {
+			const who = people.find(({ id }) => id === person);
+			return who ? [{ ...who, earned }] : [];
+		}),
+	);
+	const others = places.filter(({ place }) => place > PODIUM);
 	return (
 		<section>
 			<h2>{text.fun.leaderboard}</h2>
 			<ol className="podium">
-				{ranked.slice(0, PODIUM).map(({ id, name, face, earned }, place) => (
-					<li key={id}>
-						{place === 0 && earned > 0 && <span aria-hidden="true">👑</span>}
-						<Face face={face} size={48} />
-						<strong>{name}</strong>
-						<div>
+				{places.filter(({ place }) => place <= PODIUM).map(({ place, earned, people }) => (
+					<li key={place} value={place} style={{ flexGrow: people.length, maxWidth: `${people.length * 8}rem` }}>
+						<div className="standing">
+							{people.map(({ id, name, face }) => (
+								<div key={id}>
+									{place === 1 && earned > 0 && <span aria-hidden="true" className="crown">👑</span>}
+									<Face face={face} size={48} />
+									<strong>{name}</strong>
+								</div>
+							))}
+						</div>
+						<div className="step">
 							<Coins amount={earned} />
+							{people.length > 1 && text.fun.each}
 						</div>
 					</li>
 				))}
 			</ol>
 			{others.length > 0 && (
-				<ol className="list" start={PODIUM + 1}>
-					{others.map(({ id, name, face, earned }) => (
-						<li key={id}>
-							<Face face={face} size={40} />
-							<div>
-								<strong>{name}</strong>
-							</div>
-							<Coins amount={earned} />
-						</li>
-					))}
+				<ol className="list">
+					{others.flatMap(({ place, earned, people }) =>
+						people.map(({ id, name, face }) => (
+							<li key={id} value={place}>
+								<Face face={face} size={40} />
+								<div>
+									<strong>{name}</strong>
+								</div>
+								<Coins amount={earned} />
+							</li>
+						)),
+					)}
 				</ol>
 			)}
 		</section>
